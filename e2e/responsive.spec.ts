@@ -11,8 +11,8 @@ test("the dashboard is fully usable on a phone", async ({ page }) => {
     await page.getByRole("button", { name: "Open navigation" }).click();
     await expect(drawer).toBeVisible({ timeout: 1_000 });
   }).toPass();
-  await drawer.getByRole("link", { name: "Members" }).click();
-  await expect(page).toHaveURL(/\/o\/acme\/members/);
+  await drawer.getByRole("link", { name: "Settings" }).click();
+  await expect(page).toHaveURL(/\/o\/acme\/settings/);
   await expect(page.getByRole("heading", { name: "Members" })).toBeVisible();
 
   // No horizontal page scroll at phone width.

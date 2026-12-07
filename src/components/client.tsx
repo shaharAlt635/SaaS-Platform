@@ -181,3 +181,15 @@ export function SearchParamSelect({
     </select>
   );
 }
+
+/**
+ * On a full page load the browser jumps to `#section` before the streamed page content exists,
+ * so it lands at the top. Repeat the jump once the content is mounted.
+ */
+export function ScrollToHash() {
+  useEffect(() => {
+    const id = decodeURIComponent(window.location.hash.slice(1));
+    if (id) document.getElementById(id)?.scrollIntoView();
+  }, []);
+  return null;
+}

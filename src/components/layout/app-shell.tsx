@@ -11,11 +11,9 @@ import {
   Menu,
   Plus,
   Rows3,
-  ScrollText,
   Settings,
   Sparkles,
   UserRound,
-  Users,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -51,15 +49,25 @@ interface ShellProps {
   children: React.ReactNode;
 }
 
-const NAV: Array<{ href: string; label: string; icon: React.ComponentType<{ className?: string }>; permission: Permission }> = [
-  { href: "", label: "Overview", icon: LayoutDashboard, permission: "organization:read" },
-  { href: "/analytics", label: "Analytics", icon: ChartColumn, permission: "analytics:read" },
-  { href: "/events", label: "Events", icon: Rows3, permission: "analytics:read" },
-  { href: "/members", label: "Members", icon: Users, permission: "members:read" },
-  { href: "/api-keys", label: "API keys", icon: KeyRound, permission: "api_keys:read" },
-  { href: "/billing", label: "Billing", icon: CreditCard, permission: "billing:read" },
-  { href: "/activity", label: "Audit log", icon: ScrollText, permission: "audit_log:read" },
-  { href: "/settings", label: "Settings", icon: Settings, permission: "organization:read" },
+type NavItem = { href: string; label: string; icon: React.ComponentType<{ className?: string }>; permission: Permission };
+
+const NAV: Array<{ label: string; items: NavItem[] }> = [
+  {
+    label: "Insights",
+    items: [
+      { href: "", label: "Overview", icon: LayoutDashboard, permission: "organization:read" },
+      { href: "/analytics", label: "Analytics", icon: ChartColumn, permission: "analytics:read" },
+      { href: "/events", label: "Events", icon: Rows3, permission: "analytics:read" },
+    ],
+  },
+  {
+    label: "Organization",
+    items: [
+      { href: "/settings", label: "Settings", icon: Settings, permission: "organization:read" },
+      { href: "/billing", label: "Billing", icon: CreditCard, permission: "billing:read" },
+      { href: "/api-keys", label: "API keys", icon: KeyRound, permission: "api_keys:read" },
+    ],
+  },
 ];
 
 export function AppShell({ ctx, user, organizations, plan, readOnly, children }: ShellProps) {
@@ -130,24 +138,36 @@ function SidebarContent({
       <div className="p-3">
         <OrgSwitcher current={ctx.organization} organizations={organizations} />
       </div>
-      <nav aria-label="Main" className="grid gap-0.5 px-3">
-        {NAV.filter((item) => allowed.has(item.permission)).map(({ href, label, icon: Icon }) => {
-          const target = base + href;
-          const active = href === "" ? pathname === base : pathname.startsWith(target);
+      <nav aria-label="Main" className="grid gap-5 px-3 pt-1">
+        {NAV.map((group) => {
+          const items = group.items.filter((item) => allowed.has(item.permission));
+          if (items.length === 0) return null;
+          const headingId = `nav-${group.label.toLowerCase()}`;
           return (
-            <Link
-              key={label}
-              href={target}
-              onClick={onNavigate}
-              aria-current={active ? "page" : undefined}
-              className={cn(
-                "flex h-9 items-center gap-3 rounded-md px-3 text-sm font-medium transition-colors",
-                active ? "bg-accent text-accent-foreground" : "text-muted-foreground hover:bg-accent/60 hover:text-foreground",
-              )}
-            >
-              <Icon className={cn("size-4", active && "text-primary")} />
-              {label}
-            </Link>
+            <div key={group.label} role="group" aria-labelledby={headingId} className="grid gap-0.5">
+              <p id={headingId} className="px-3 pb-1 text-xs font-medium text-muted-foreground">
+                {group.label}
+              </p>
+              {items.map(({ href, label, icon: Icon }) => {
+                const target = base + href;
+                const active = href === "" ? pathname === base : pathname.startsWith(target);
+                return (
+                  <Link
+                    key={label}
+                    href={target}
+                    onClick={onNavigate}
+                    aria-current={active ? "page" : undefined}
+                    className={cn(
+                      "flex h-9 items-center gap-3 rounded-md px-3 text-sm font-medium transition-colors",
+                      active ? "bg-accent text-accent-foreground" : "text-muted-foreground hover:bg-accent/60 hover:text-foreground",
+                    )}
+                  >
+                    <Icon className={cn("size-4", active && "text-primary")} />
+                    {label}
+                  </Link>
+                );
+              })}
+            </div>
           );
         })}
       </nav>

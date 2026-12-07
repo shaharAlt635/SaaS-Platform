@@ -9,7 +9,7 @@ import { container } from "@/infrastructure/container";
 import { runAction } from "@/server/action";
 import { getOrgContext } from "@/server/session";
 
-const refresh = (slug: string) => revalidatePath(`/o/${slug}/members`);
+const refresh = (slug: string) => revalidatePath(`/o/${slug}/settings`);
 
 export async function inviteMemberAction(slug: string, input: InviteMemberInput) {
   return runAction(async () => {

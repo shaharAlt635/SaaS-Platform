@@ -99,7 +99,7 @@ export default async function OverviewPage({ params }: { params: Promise<{ slug:
               <div className="grid gap-4">
                 <ActivityFeed entries={overview.recentActivity} />
                 <Button asChild variant="ghost" size="sm" className="justify-self-start">
-                  <Link href={`${base}/activity`}>
+                  <Link href={`${base}/settings#activity`}>
                     View all <ArrowRight />
                   </Link>
                 </Button>

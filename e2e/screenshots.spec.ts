@@ -37,10 +37,10 @@ for (const scheme of ["light", "dark"] as const) {
     if (scheme === "dark") return;
 
     await shoot(page, "/o/acme/events", "events");
-    await shoot(page, "/o/acme/members", "members");
+    await shoot(page, "/o/acme/settings#members", "members");
     await shoot(page, "/o/acme/billing", "billing", { height: 1080 });
     await shoot(page, "/o/acme/api-keys", "api-keys");
-    await shoot(page, "/o/acme/activity", "audit-log");
+    await shoot(page, "/o/acme/settings#activity", "audit-log");
 
     // Authorization, as seen by a Viewer.
     await page.context().clearCookies();

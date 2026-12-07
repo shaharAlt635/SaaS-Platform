@@ -21,6 +21,13 @@ const nextConfig: NextConfig = {
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },
+  async redirects() {
+    // Members and the audit log moved onto the organization settings page.
+    return [
+      { source: "/o/:slug/members", destination: "/o/:slug/settings#members", permanent: false },
+      { source: "/o/:slug/activity", destination: "/o/:slug/settings#activity", permanent: false },
+    ];
+  },
 };
 
 export default nextConfig;
