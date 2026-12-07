@@ -12,6 +12,8 @@ export const metadata: Metadata = { title: "Create account" };
 export default async function SignUpPage({ searchParams }: { searchParams: Promise<{ callbackUrl?: string }> }) {
   const callbackURL = safeRedirect((await searchParams).callbackUrl);
   if (await getSession()) redirect(callbackURL);
+  // No new accounts in the public demo; sign-in lists the demo accounts instead.
+  if (env.DEMO_MODE) redirect("/sign-in");
 
   return (
     <>

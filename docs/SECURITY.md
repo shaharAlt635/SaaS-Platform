@@ -104,10 +104,11 @@ Tested in [tests/stripe-gateway.test.ts](../tests/stripe-gateway.test.ts) (real 
 With `DEMO_MODE=true` (the live demo):
 
 1. **Read-only workspaces.** `assertWritable()` runs in every mutating use case for the demo organizations — it doesn't depend on the role, so even the demo *owner* can't rename, delete, invite, change roles or start checkout. API keys stay creatable so visitors can try the ingestion API.
-2. **Immutable demo accounts.** A Better Auth `before` hook rejects password/email/profile changes, account deletion, session revocation and linking for `@acme.test` accounts, and refuses sign-ups and password resets for that domain (so nobody can claim the pending demo invitation).
-3. **Nightly reset.** `/api/cron/reset-demo` rebuilds the demo data. It requires `Authorization: Bearer $CRON_SECRET` (compared in constant time) and returns 404 when demo mode is off.
+2. **Immutable demo accounts.** A Better Auth `before` hook rejects password/email/profile changes, account deletion, session revocation and linking for `@acme.test` accounts, and refuses password resets for that domain.
+3. **No new accounts.** The same hook refuses every email sign-up, OAuth providers run with `disableSignUp`, and `inviteMember` refuses in every organization, so the public demo never creates accounts or emails arbitrary addresses. The sign-in page lists the demo accounts instead.
+4. **Nightly reset.** `/api/cron/reset-demo` rebuilds the demo data. It requires `Authorization: Bearer $CRON_SECRET` (compared in constant time) and returns 404 when demo mode is off.
 
-Visitors who want to try the write paths sign up and get their own organization.
+Visitors who want to try the write paths create an organization from a demo account.
 
 ## Known limitations
 

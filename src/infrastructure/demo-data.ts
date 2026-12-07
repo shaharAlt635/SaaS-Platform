@@ -10,7 +10,7 @@ import { generateToken, hashToken } from "@/application/crypto";
 import { API_KEY_PREFIX } from "@/application/use-cases/api-keys";
 import { DEMO } from "@/config/demo";
 import { billingPeriod } from "@/domain/billing";
-import type { PrismaClient, Role } from "@/generated/prisma/client";
+import type { PrismaClient } from "@/generated/prisma/client";
 
 const DAY = 86_400_000;
 
@@ -94,15 +94,8 @@ export async function seedDemoData(db: PrismaClient, now = new Date()): Promise<
   await db.user.deleteMany({ where: { email: { endsWith: `@${DEMO.emailDomain}` } } });
 
   const password = await hashPassword(DEMO.password);
-  const people: Array<{ name: string; email: string; role: Role }> = [
-    { name: "Alex Morgan", email: DEMO.ownerEmail, role: "OWNER" },
-    { name: "Jordan Lee", email: `jordan@${DEMO.emailDomain}`, role: "ADMIN" },
-    { name: "Sam Rivera", email: `sam@${DEMO.emailDomain}`, role: "MEMBER" },
-    { name: "Riley Chen", email: `riley@${DEMO.emailDomain}`, role: "VIEWER" },
-  ];
-
   const users = [];
-  for (const person of people) {
+  for (const person of DEMO.accounts) {
     const user = await db.user.create({ data: { name: person.name, email: person.email, emailVerified: true } });
     await db.account.create({ data: { userId: user.id, accountId: user.id, providerId: "credential", password } });
     users.push({ ...user, role: person.role });

@@ -9,7 +9,7 @@ import { getAnalytics, listEvents } from "@/application/use-cases/analytics";
 import { createApiKey, listApiKeys, revokeApiKey } from "@/application/use-cases/api-keys";
 import { listAuditLog } from "@/application/use-cases/audit-log";
 import { getBillingOverview, openBillingPortal, startCheckout } from "@/application/use-cases/billing";
-import { inviteMember, listInvitations, revokeInvitation } from "@/application/use-cases/invitations";
+import { INVITATIONS_DISABLED_MESSAGE, inviteMember, listInvitations, revokeInvitation } from "@/application/use-cases/invitations";
 import { changeMemberRole, listMembers, removeMember } from "@/application/use-cases/members";
 import { deleteOrganization, updateOrganization } from "@/application/use-cases/organizations";
 import { getOverview } from "@/application/use-cases/overview";
@@ -136,6 +136,13 @@ describe("read-only (public demo) organizations", () => {
   it.each(CASES.filter((c) => c.mutates))("blocks “$name” even for the owner", async ({ run }) => {
     const fx = await buildReadOnlyOrg();
     await expect(run(fx, fx.ctxFor(fx.org, fx.actors.OWNER))).rejects.toThrow(READ_ONLY_MESSAGE);
+  });
+
+  it("turns off invitations in every organization while the demo runs", async () => {
+    const fx = await buildOrg();
+    fx.deps.config.invitationsDisabled = true;
+    const invite = inviteMember(fx.deps, fx.ctxFor(fx.org, fx.actors.OWNER), { email: "new@example.com", role: "MEMBER" });
+    await expect(invite).rejects.toThrow(INVITATIONS_DISABLED_MESSAGE);
   });
 
   it("still allows reads", async () => {

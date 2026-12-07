@@ -116,7 +116,18 @@ function MemberRowView({ member, viewer }: { member: MemberRow; viewer: Viewer }
   );
 }
 
-export function InviteMemberDialog({ slug, viewerRole, seatsLeft }: { slug: string; viewerRole: Role; seatsLeft: number | null }) {
+export function InviteMemberDialog({
+  slug,
+  viewerRole,
+  seatsLeft,
+  disabled = false,
+}: {
+  slug: string;
+  viewerRole: Role;
+  seatsLeft: number | null;
+  /** Shown but unusable, e.g. in the public demo where nobody new can join. */
+  disabled?: boolean;
+}) {
   const [open, setOpen] = useState(false);
   const [inviteUrl, setInviteUrl] = useState<string | null>(null);
   const [role, setRole] = useState<Role>("MEMBER");
@@ -135,7 +146,7 @@ export function InviteMemberDialog({ slug, viewerRole, seatsLeft }: { slug: stri
       }}
     >
       <DialogTrigger asChild>
-        <Button size="sm">
+        <Button size="sm" disabled={disabled}>
           <UserPlus /> Invite member
         </Button>
       </DialogTrigger>

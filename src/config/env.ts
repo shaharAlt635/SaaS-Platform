@@ -24,7 +24,7 @@ const schema = z.object({
   GOOGLE_CLIENT_ID: optional,
   GOOGLE_CLIENT_SECRET: optional,
 
-  /** Public demo: shows "Try the demo", makes the demo workspace read-only, enables the nightly reset. */
+  /** Public demo: lists the demo accounts on sign-in, turns off sign-up, makes the demo workspace read-only, enables the nightly reset. */
   DEMO_MODE: z
     .enum(["true", "false"])
     .default("false")

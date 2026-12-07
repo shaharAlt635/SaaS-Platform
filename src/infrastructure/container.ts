@@ -43,6 +43,7 @@ export const container: Dependencies = {
     appName: site.name,
     appUrl: env.APP_URL,
     readOnlyOrganizationSlugs: env.DEMO_MODE ? DEMO.organizationSlugs : [],
+    invitationsDisabled: env.DEMO_MODE,
   },
   clock: () => new Date(),
 };

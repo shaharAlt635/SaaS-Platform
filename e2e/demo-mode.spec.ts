@@ -1,4 +1,6 @@
 import { expect, test } from "@playwright/test";
+import { DEMO } from "../src/config/demo";
+import { signIn } from "./helpers";
 
 /**
  * Public-demo protections. Runs only against a server started with DEMO_MODE=true:
@@ -7,14 +9,25 @@ import { expect, test } from "@playwright/test";
  */
 test.skip(!process.env.E2E_DEMO_MODE, "requires a server running with DEMO_MODE=true");
 
-test("one click opens the shared demo workspace, which is read-only", async ({ page }) => {
+test("sign-in lists the demo accounts as text, and there's no way to add accounts", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "Open the demo workspace" }).click();
-  await expect(page).toHaveURL(/\/o\/acme$/);
+  await expect(page).toHaveURL(/\/sign-in$/);
+  const accounts = page.getByRole("region", { name: "Demo accounts" });
+  await expect(accounts).toContainText(DEMO.password);
+  for (const { email } of DEMO.accounts) await expect(accounts).toContainText(email);
+  await expect(page.getByRole("link", { name: "Sign up" })).toHaveCount(0);
+
+  await page.goto("/sign-up");
+  await expect(page).toHaveURL(/\/sign-in$/);
+});
+
+test("the demo workspace is read-only and can't invite anyone", async ({ page }) => {
+  await signIn(page, DEMO.ownerEmail);
   await expect(page.getByText("Shared demo workspace")).toBeVisible();
 
   // Mutations are rejected by the server even for the owner, and nothing changes.
   await page.goto("/o/acme/settings");
+  await expect(page.getByRole("button", { name: "Invite member" })).toBeDisabled();
   await page.locator("#name").fill("Hijacked Inc");
   await page.getByRole("button", { name: "Save" }).click();
   await expect(page.getByText(/shared demo workspace, so changes are disabled/)).toBeVisible();
@@ -28,11 +41,11 @@ test("one click opens the shared demo workspace, which is read-only", async ({ p
   await expect(page.getByText("Demo accounts can't be changed")).toBeVisible();
 });
 
-test("nobody can register or reset passwords on demo addresses, or trigger the reset job", async ({ request }) => {
-  const signUp = await request.post("/api/auth/sign-up/email", {
-    data: { name: "Impostor", email: "taylor@acme.test", password: "impostor-password" },
-  });
-  expect(signUp.status()).toBe(403);
+test("nobody can sign up, reset passwords on demo addresses, or trigger the reset job", async ({ request }) => {
+  for (const email of ["taylor@acme.test", `visitor-${Date.now()}@example.com`]) {
+    const signUp = await request.post("/api/auth/sign-up/email", { data: { name: "Visitor", email, password: "visitor-password" } });
+    expect(signUp.status()).toBe(403);
+  }
 
   const reset = await request.post("/api/auth/request-password-reset", { data: { email: "demo@acme.test", redirectTo: "/reset-password" } });
   expect(reset.status()).toBe(403);

@@ -5,6 +5,7 @@ import { Logo } from "@/components/shared";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Alert } from "@/components/ui/misc";
+import { env } from "@/config/env";
 import { ROLE_META } from "@/domain/rbac";
 import { AcceptInvitationButton } from "@/features/organizations/components/organization-forms";
 import { container } from "@/infrastructure/container";
@@ -27,10 +28,12 @@ export default async function InvitePage({ params }: { params: Promise<{ token: 
   } else if (!actor) {
     body = (
       <div className="grid gap-2">
-        <Button asChild>
-          <Link href={`/sign-up?callbackUrl=${callback}`}>Create an account</Link>
-        </Button>
-        <Button asChild variant="outline">
+        {!env.DEMO_MODE && (
+          <Button asChild>
+            <Link href={`/sign-up?callbackUrl=${callback}`}>Create an account</Link>
+          </Button>
+        )}
+        <Button asChild variant={env.DEMO_MODE ? "default" : "outline"}>
           <Link href={`/sign-in?callbackUrl=${callback}`}>I already have an account</Link>
         </Button>
         <p className="text-center text-xs text-muted-foreground">Use {invitation.email} to accept this invitation.</p>

@@ -166,6 +166,8 @@ export interface AppConfig {
   appUrl: string;
   /** Organizations that can be viewed but not modified (the shared public demo). */
   readOnlyOrganizationSlugs: readonly string[];
+  /** The public demo has no sign-up, so nobody new can join; this also keeps it from emailing arbitrary addresses. */
+  invitationsDisabled: boolean;
 }
 
 /** Everything a use case may depend on. Use cases declare the subset they need via `Pick`. */

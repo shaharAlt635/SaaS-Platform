@@ -12,12 +12,15 @@ import { getOrganizationPlan } from "./billing";
 
 const INVITATION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
+export const INVITATIONS_DISABLED_MESSAGE = "Invitations are turned off in the demo.";
+
 export async function inviteMember(
   deps: Pick<Dependencies, "memberships" | "invitations" | "subscriptions" | "mailer" | "auditLogs" | "logger" | "config" | "clock">,
   ctx: OrgContext,
   input: unknown,
 ): Promise<{ invitation: Invitation; inviteUrl: string }> {
   authorize(ctx, "members:invite");
+  if (deps.config.invitationsDisabled) throw new ForbiddenError(INVITATIONS_DISABLED_MESSAGE);
   assertWritable(deps, ctx);
   const { email, role } = parseInput(inviteMemberSchema, input);
   const organizationId = ctx.organization.id;

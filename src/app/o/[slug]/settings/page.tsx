@@ -64,7 +64,14 @@ export default async function SettingsPage({
                   {seatLimit === null ? "" : ` · ${seatLimit} seats on the ${PLANS[plan].name} plan`}
                 </CardDescription>
               </div>
-              {can(ctx, "members:invite") && <InviteMemberDialog slug={slug} viewerRole={ctx.membership.role} seatsLeft={seatsLeft} />}
+              {can(ctx, "members:invite") && (
+                <InviteMemberDialog
+                  slug={slug}
+                  viewerRole={ctx.membership.role}
+                  seatsLeft={seatsLeft}
+                  disabled={container.config.invitationsDisabled}
+                />
+              )}
             </CardHeader>
             <MembersTable
               members={members.map((member) => ({ ...member, joinedAt: member.joinedAt.toISOString() }))}
