@@ -43,9 +43,9 @@ Each account shows role-based access from a different side:
 | | |
 | :-: | :-: |
 | <img src="docs/screenshots/analytics.png" alt="Analytics with KPIs, daily events and top events" width="440"><br>**Analytics** — 7/30/90-day and 12-month ranges, gated by plan | <img src="docs/screenshots/overview-dark.png" alt="Overview in dark mode" width="440"><br>**Dark mode** — tokens tuned per theme |
-| <img src="docs/screenshots/events.png" alt="Event explorer listing individual events with properties" width="440"><br>**Events** — every API event, filterable, with in-place refresh | <img src="docs/screenshots/members.png" alt="Members table with role selectors and pending invitations" width="440"><br>**Organization settings** — members, roles, invitations, seat limits |
+| <img src="docs/screenshots/events.png" alt="Event explorer listing individual events with properties" width="440"><br>**Events** — every API event, filterable, with in-place refresh | <img src="docs/screenshots/members.png" alt="Members table with role selectors and pending invitations" width="440"><br>**Members** — roles, invitations, seat limits |
 | <img src="docs/screenshots/billing.png" alt="Billing page with plan, usage meters and plan cards" width="440"><br>**Billing** — plan, usage meters, Stripe Checkout | <img src="docs/screenshots/api-keys.png" alt="API keys page with usage instructions" width="440"><br>**API keys** — hashed, shown once, revocable |
-| <img src="docs/screenshots/audit-log.png" alt="Recent activity (audit log) on the organization settings page" width="440"><br>**Recent activity** — audit log of who changed what, when (Pro+) | <img src="docs/screenshots/viewer-access-denied.png" alt="Viewer sees access denied on the billing page" width="440"><br>**RBAC** — a Viewer opening Billing by URL |
+| <img src="docs/screenshots/audit-log.png" alt="Recent activity (audit log) on the members page" width="440"><br>**Recent activity** — audit log of who changed what, when (Pro+) | <img src="docs/screenshots/viewer-access-denied.png" alt="Viewer sees access denied on the billing page" width="440"><br>**RBAC** — a Viewer opening Billing by URL |
 
 <p align="center">
   <img src="docs/screenshots/mobile-overview.png" alt="Overview on a phone" width="220">

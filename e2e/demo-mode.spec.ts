@@ -26,8 +26,9 @@ test("the demo workspace is read-only and can't invite anyone", async ({ page })
   await expect(page.getByText("Shared demo workspace")).toBeVisible();
 
   // Mutations are rejected by the server even for the owner, and nothing changes.
-  await page.goto("/o/acme/settings");
+  await page.goto("/o/acme/members");
   await expect(page.getByRole("button", { name: "Invite member" })).toBeDisabled();
+  await page.goto("/o/acme/settings");
   await page.locator("#name").fill("Hijacked Inc");
   await page.getByRole("button", { name: "Save" }).click();
   await expect(page.getByText(/shared demo workspace, so changes are disabled/)).toBeVisible();

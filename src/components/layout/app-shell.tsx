@@ -14,6 +14,7 @@ import {
   Settings,
   Sparkles,
   UserRound,
+  Users,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -63,9 +64,10 @@ const NAV: Array<{ label: string; items: NavItem[] }> = [
   {
     label: "Organization",
     items: [
-      { href: "/settings", label: "Settings", icon: Settings, permission: "organization:read" },
+      { href: "/members", label: "Members", icon: Users, permission: "members:read" },
       { href: "/billing", label: "Billing", icon: CreditCard, permission: "billing:read" },
       { href: "/api-keys", label: "API keys", icon: KeyRound, permission: "api_keys:read" },
+      { href: "/settings", label: "Settings", icon: Settings, permission: "organization:read" },
     ],
   },
 ];

@@ -76,7 +76,7 @@ test("a new user signs up, creates an organization, sends events and sees them",
   // Free plan: the audit log is gated, longer analytics ranges are locked.
   await page.goto(`/o/e2e-org-${suffix}/analytics`);
   await expect(page.getByRole("link", { name: "Last 90 days (requires upgrade)" })).toBeVisible();
-  await page.goto(`/o/e2e-org-${suffix}/settings`);
+  await page.goto(`/o/e2e-org-${suffix}/members`);
   await expect(page.getByText("Unlock the audit log")).toBeVisible();
 
   // Tenant isolation: this user isn't a member of the demo organization.
