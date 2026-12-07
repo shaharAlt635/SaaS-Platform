@@ -18,7 +18,7 @@ A production-grade SaaS dashboard: authentication, organizations, role-based acc
 
 ## Try it
 
-Open the **[live demo](https://saa-s-platform-lac.vercel.app)** and click **Explore the live demo** — no sign-up needed. You land in a seeded Pro workspace with six months of events. It's read-only and resets nightly; sign up to get your own organization and try every write path.
+Open the **[live demo](https://saa-s-platform-lac.vercel.app)** and click **Open the demo workspace** on the sign-in page — no sign-up needed. You land in a seeded Pro workspace with six months of events. It's read-only and resets nightly; sign up to get your own organization and try every write path.
 
 To see role-based access from the other side, sign in as a different demo member (password `demo-password-123`):
 

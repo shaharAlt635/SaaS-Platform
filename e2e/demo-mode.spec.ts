@@ -9,7 +9,7 @@ test.skip(!process.env.E2E_DEMO_MODE, "requires a server running with DEMO_MODE=
 
 test("one click opens the shared demo workspace, which is read-only", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "Explore the live demo" }).click();
+  await page.getByRole("button", { name: "Open the demo workspace" }).click();
   await expect(page).toHaveURL(/\/o\/acme$/);
   await expect(page.getByText("Shared demo workspace")).toBeVisible();
 

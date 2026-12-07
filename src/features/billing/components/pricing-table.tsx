@@ -1,7 +1,6 @@
 "use client";
 
 import { Check } from "lucide-react";
-import Link from "next/link";
 import { type ReactNode, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -10,16 +9,13 @@ import { useAction } from "@/lib/use-action";
 import { cn } from "@/lib/utils";
 import { openBillingPortalAction, startCheckoutAction } from "../actions";
 
-type Props =
-  | { mode: "marketing" }
-  | {
-      mode: "billing";
-      slug: string;
-      currentPlan: PlanId;
-      hasSubscription: boolean;
-      canManage: boolean;
-      billingEnabled: boolean;
-    };
+interface Props {
+  slug: string;
+  currentPlan: PlanId;
+  hasSubscription: boolean;
+  canManage: boolean;
+  billingEnabled: boolean;
+}
 
 /** The three packages and what each includes. Prices live in Stripe, not in the UI. */
 export function PlanCards(props: Props) {
@@ -32,16 +28,10 @@ export function PlanCards(props: Props) {
     <div className="grid gap-4 md:grid-cols-3">
       {PLAN_IDS.map((id) => {
         const plan = PLANS[id];
-        const isCurrent = props.mode === "billing" && props.currentPlan === id;
+        const isCurrent = props.currentPlan === id;
 
         let cta: ReactNode;
-        if (props.mode === "marketing") {
-          cta = (
-            <Button asChild variant={plan.highlighted ? "default" : "outline"} className="w-full">
-              <Link href="/sign-up">{id === "FREE" ? "Get started" : `Start ${plan.trialDays}-day trial`}</Link>
-            </Button>
-          );
-        } else if (isCurrent) {
+        if (isCurrent) {
           cta = (
             <Button variant="outline" className="w-full" disabled>
               Current plan

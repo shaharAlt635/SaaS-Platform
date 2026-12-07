@@ -123,7 +123,6 @@ export default async function BillingPage({
             {!billing.canManage && <p className="text-sm text-muted-foreground">Only owners can change the plan.</p>}
           </div>
           <PlanCards
-            mode="billing"
             slug={ctx.organization.slug}
             currentPlan={plan.id}
             hasSubscription={hasPaidSubscription}

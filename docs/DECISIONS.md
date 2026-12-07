@@ -6,7 +6,7 @@ Short records of the choices that shape this codebase: the context, what was cho
 
 ## 1. Next.js App Router with server components and server actions
 
-**Context.** A dashboard is mostly authenticated reads with a handful of mutations, and needs a public marketing page and a few HTTP APIs.
+**Context.** A dashboard is mostly authenticated reads with a handful of mutations, and needs public sign-in pages and a few HTTP APIs.
 
 **Decision.** One Next.js 16 app. Pages are server components that call use cases directly; mutations are server actions; public APIs (event ingestion, Stripe webhooks, cron, health) are route handlers.
 
@@ -96,7 +96,7 @@ Testing surfaced real bugs that were fixed: sessions outliving deletion (decisio
 
 ## 12. A public, read-only demo instead of a video
 
-**Decision.** `DEMO_MODE=true` adds a one-click "Explore the live demo" sign-in, makes the seeded organizations read-only in the application layer, freezes the demo accounts at the auth layer, and rebuilds the data nightly via Vercel Cron.
+**Decision.** `DEMO_MODE=true` adds a one-click "Open the demo workspace" sign-in, makes the seeded organizations read-only in the application layer, freezes the demo accounts at the auth layer, and rebuilds the data nightly via Vercel Cron.
 
 **Why.** Reviewers can click through real data in seconds without signing up, and nobody can break it for the next visitor. Enforcing read-only in use cases (not just hiding buttons) means the demo itself demonstrates the authorization model. Anyone who wants to try mutations can sign up and get their own organization.
 

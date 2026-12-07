@@ -30,7 +30,6 @@ for (const scheme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme: scheme });
     const suffix = scheme === "dark" ? "-dark" : "";
 
-    await shoot(page, "/", `landing${suffix}`);
     await signIn(page, demoUsers.owner);
     await shoot(page, "/o/acme", `overview${suffix}`);
     await shoot(page, "/o/acme/analytics?range=90d", `analytics${suffix}`);

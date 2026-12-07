@@ -1,13 +1,9 @@
 import { expect, test } from "@playwright/test";
 
-test("visitors see the landing page and the plans, without prices", async ({ page }) => {
+test("there's no landing page: visitors go straight to sign-in", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("Understand your product");
-  await expect(page.getByRole("heading", { name: "Plans for every stage" })).toBeVisible();
-  for (const plan of ["Free", "Pro", "Business"]) {
-    await expect(page.getByRole("heading", { name: plan, exact: true })).toBeVisible();
-  }
-  await expect(page.getByText(/\$\d/)).toHaveCount(0);
+  await expect(page).toHaveURL(/\/sign-in$/);
+  await expect(page.getByRole("heading", { name: "Welcome back" })).toBeVisible();
 });
 
 test("protected pages redirect to sign-in and come back afterwards", async ({ page }) => {
@@ -32,6 +28,10 @@ test("a new user signs up, creates an organization, sends events and sees them",
   const orgUrl = new RegExp(`/o/e2e-org-${suffix}$`);
   await expect(page).toHaveURL(orgUrl);
   await expect(page.getByText("Send your first event")).toBeVisible();
+
+  // Signed in, the root goes straight to the dashboard.
+  await page.goto("/");
+  await expect(page).toHaveURL(orgUrl);
 
   // Create an API key; the secret is shown exactly once.
   await page.goto(`/o/e2e-org-${suffix}/api-keys`);
