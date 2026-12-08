@@ -13,7 +13,6 @@ export const RANGE_LABELS: Readonly<Record<AnalyticsRange, string>> = {
 export interface DailyPoint {
   date: string; // YYYY-MM-DD (UTC)
   events: number;
-  users: number;
 }
 
 export interface Window {
@@ -45,14 +44,67 @@ export const EVENT_RANGE_LABELS: Readonly<Record<EventRange, string>> = {
 
 /** Event explorer filters. Every field that is set narrows the result. */
 export interface EventFilter {
+  /** Only these event names: the defined event types, when custom types are off. */
+  names?: readonly string[];
   /** Exact event name. */
   name?: string;
-  /** Exact user ID (`distinctId`). */
-  user?: string;
-  /** Case-insensitive text in the event name, user ID, or any property key or value. */
+  /** Case-insensitive text in the event name, or any property key or value. */
   search?: string;
   /** Events that have this property; with `value`, only where it equals that value as text. */
   property?: { key: string; value?: string };
+  /** Only events received up to this moment. */
+  until?: Date;
+}
+
+export const EVENT_SORT_FIELDS = ["received", "occurred", "name"] as const;
+export type EventSortField = (typeof EVENT_SORT_FIELDS)[number] | "property";
+export type SortDirection = "asc" | "desc";
+
+/** How the event explorer orders events: by a column, or by a property's value (`key`). */
+export interface EventSort {
+  field: EventSortField;
+  key?: string;
+  direction: SortDirection;
+}
+
+export const EVENT_SORT_LABELS: Readonly<Record<Exclude<EventSortField, "property">, string>> = {
+  received: "Received time",
+  occurred: "Occurred time",
+  name: "Event name",
+};
+
+/** Times newest first; names and property values from the lowest. */
+export function defaultSortDirection(field: EventSortField): SortDirection {
+  return field === "received" || field === "occurred" ? "desc" : "asc";
+}
+
+/** Reads the `sort` URL value: a column, or `p:<key>` for a property. Anything else is the default sort. */
+export function parseEventSort(value: string | undefined, direction: SortDirection | undefined): EventSort {
+  const column = (EVENT_SORT_FIELDS as readonly string[]).includes(value ?? "") ? (value as EventSortField) : null;
+  const key = value?.startsWith("p:") && value.length > 2 ? value.slice(2) : null;
+  const field: EventSortField = column ?? (key ? "property" : "received");
+  return { field, ...(key && !column ? { key } : {}), direction: direction ?? defaultSortDirection(field) };
+}
+
+/** The `sort` URL value for a sort; null for the default field. */
+export function eventSortParam(sort: Pick<EventSort, "field" | "key">): string | null {
+  if (sort.field === "property") return `p:${sort.key}`;
+  return sort.field === "received" ? null : sort.field;
+}
+
+export function isDefaultEventSort(sort: EventSort): boolean {
+  return sort.field === "received" && sort.direction === "desc";
+}
+
+export function sortDirectionLabel(field: EventSortField, direction: SortDirection): string {
+  if (field === "received" || field === "occurred") return direction === "desc" ? "Newest first" : "Oldest first";
+  if (field === "name") return direction === "asc" ? "A → Z" : "Z → A";
+  return direction === "asc" ? "Lowest first" : "Highest first";
+}
+
+export function describeEventSort(sort: EventSort): string {
+  const field = sort.field === "property" ? `Property “${sort.key}”` : EVENT_SORT_LABELS[sort.field];
+  return `${field}, ${sortDirectionLabel(sort.field, sort.direction).toLowerCase()}`;
 }
 
 export function startOfUtcDay(date: Date): Date {
@@ -75,7 +127,7 @@ export function fillDailySeries(window: Window, rows: readonly DailyPoint[]): Da
   const points: DailyPoint[] = [];
   for (let t = window.from.getTime(); t < window.to.getTime(); t += DAY_MS) {
     const date = new Date(t).toISOString().slice(0, 10);
-    points.push(byDate.get(date) ?? { date, events: 0, users: 0 });
+    points.push(byDate.get(date) ?? { date, events: 0 });
   }
   return points;
 }

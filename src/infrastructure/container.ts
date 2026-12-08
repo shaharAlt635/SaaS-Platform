@@ -9,8 +9,10 @@ import { createLogger } from "./logger";
 import { ConsoleMailer, ResendMailer } from "./mail";
 import { PrismaAnalyticsRepository } from "./repositories/analytics";
 import { PrismaApiKeyRepository } from "./repositories/api-keys";
+import { PrismaApiRequestRepository } from "./repositories/api-requests";
 import { PrismaAuditLogRepository } from "./repositories/audit-logs";
 import { PrismaBillingEventRepository, PrismaSubscriptionRepository } from "./repositories/billing";
+import { PrismaEventSchemaRepository } from "./repositories/event-schema";
 import { PrismaInvitationRepository } from "./repositories/invitations";
 import { PrismaMembershipRepository } from "./repositories/memberships";
 import { PrismaOrganizationRepository } from "./repositories/organizations";
@@ -35,6 +37,8 @@ export const container: Dependencies = {
   billingEvents: new PrismaBillingEventRepository(db),
   apiKeys: new PrismaApiKeyRepository(db),
   analytics: new PrismaAnalyticsRepository(db),
+  eventSchema: new PrismaEventSchemaRepository(db),
+  apiRequests: new PrismaApiRequestRepository(db),
   auditLogs: new PrismaAuditLogRepository(db),
   billing,
   mailer: env.RESEND_API_KEY ? new ResendMailer(env.RESEND_API_KEY, env.EMAIL_FROM) : new ConsoleMailer(logger),

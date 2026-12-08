@@ -5,9 +5,11 @@
  */
 import { describe, expect, it } from "vitest";
 import { READ_ONLY_MESSAGE, resolveOrgContext, type OrgContext } from "@/application/context";
-import { getAnalytics, listEvents } from "@/application/use-cases/analytics";
+import { exportEvents, getAnalytics, listEvents } from "@/application/use-cases/analytics";
 import { createApiKey, listApiKeys, revokeApiKey } from "@/application/use-cases/api-keys";
+import { listApiRequests } from "@/application/use-cases/api-requests";
 import { listAuditLog } from "@/application/use-cases/audit-log";
+import { createEventType, getEventSchema, setCustomEvents } from "@/application/use-cases/event-types";
 import { getBillingOverview, openBillingPortal, startCheckout } from "@/application/use-cases/billing";
 import { INVITATIONS_DISABLED_MESSAGE, inviteMember, listInvitations, revokeInvitation } from "@/application/use-cases/invitations";
 import { changeMemberRole, listMembers, removeMember } from "@/application/use-cases/members";
@@ -87,6 +89,15 @@ const CASES: Case[] = [
   { name: "list API keys", permission: "api_keys:read", mutates: false, run: (fx, ctx) => listApiKeys(fx.deps, ctx) },
   { name: "create API key", permission: "api_keys:manage", mutates: false, run: (fx, ctx) => createApiKey(fx.deps, ctx, { name: "New key" }) },
   { name: "revoke API key", permission: "api_keys:manage", mutates: false, run: (fx, ctx) => revokeApiKey(fx.deps, ctx, { id: fx.apiKey.id }) },
+  { name: "view API requests", permission: "api_keys:read", mutates: false, run: (fx, ctx) => listApiRequests(fx.deps, ctx) },
+  { name: "view event types", permission: "api_keys:read", mutates: false, run: (fx, ctx) => getEventSchema(fx.deps, ctx) },
+  {
+    name: "define an event type",
+    permission: "event_types:manage",
+    mutates: true,
+    run: (fx, ctx) => createEventType(fx.deps, ctx, { name: "signup", properties: [{ key: "plan", type: "string" }] }),
+  },
+  { name: "switch custom types", permission: "event_types:manage", mutates: true, run: (fx, ctx) => setCustomEvents(fx.deps, ctx, { enabled: true }) },
   { name: "view billing", permission: "billing:read", mutates: false, run: (fx, ctx) => getBillingOverview(fx.deps, ctx) },
   {
     name: "start checkout",
@@ -98,6 +109,7 @@ const CASES: Case[] = [
   { name: "open billing portal", permission: "billing:manage", mutates: true, run: (fx, ctx) => openBillingPortal(fx.deps, ctx) },
   { name: "view analytics", permission: "analytics:read", mutates: false, run: (fx, ctx) => getAnalytics(fx.deps, ctx, { range: "30d" }) },
   { name: "browse events", permission: "analytics:read", mutates: false, run: (fx, ctx) => listEvents(fx.deps, ctx) },
+  { name: "export events", permission: "analytics:read", mutates: false, run: (fx, ctx) => exportEvents(fx.deps, ctx, { format: "csv" }) },
   { name: "view audit log", permission: "audit_log:read", mutates: false, run: (fx, ctx) => listAuditLog(fx.deps, ctx) },
 ];
 

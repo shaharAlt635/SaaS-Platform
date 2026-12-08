@@ -12,6 +12,11 @@ export type AuditAction =
   | "invitation.revoked"
   | "api_key.created"
   | "api_key.revoked"
+  | "event_type.created"
+  | "event_type.updated"
+  | "event_type.deleted"
+  | "event_types.custom_changed"
+  | "events.exported"
   | "billing.checkout_started"
   | "billing.subscription_updated";
 

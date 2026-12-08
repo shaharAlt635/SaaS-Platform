@@ -96,6 +96,8 @@ model Organization {
   name             String
   slug             String   @unique
   stripeCustomerId String?  @unique
+  /// Accept events whose name or properties aren't defined event types ("custom types").
+  customEvents     Boolean  @default(true)
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
 
@@ -104,6 +106,8 @@ model Organization {
   subscription Subscription?
   apiKeys      ApiKey[]
   events       Event[]
+  eventTypes   EventType[]
+  apiRequests  ApiRequest[]
   usage        UsageCounter[]
   auditLogs    AuditLog[]
 
@@ -217,6 +221,7 @@ model ApiKey {
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   createdBy    User?        @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  requests     ApiRequest[]
 
   @@index([organizationId])
   @@map("api_keys")
@@ -226,6 +231,7 @@ model Event {
   id             String   @id @default(cuid())
   organizationId String
   name           String
+  /// No longer written or shown: events don't carry a user ID. Kept so existing values aren't lost.
   distinctId     String?
   properties     Json?
   occurredAt     DateTime @default(now())
@@ -237,6 +243,23 @@ model Event {
   @@index([organizationId, name, occurredAt])
   @@index([organizationId, createdAt])
   @@map("events")
+}
+
+/// An event the organization declares: its name and typed properties, like a table and its columns.
+model EventType {
+  id             String   @id @default(cuid())
+  organizationId String
+  name           String
+  description    String?
+  /// [{ "key": string, "type": PropertyType }]
+  properties     Json     @default("[]")
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, name])
+  @@map("event_types")
 }
 
 /// Metered usage per billing period (e.g. events ingested in "2026-11").
@@ -271,4 +294,29 @@ model AuditLog {
 
   @@index([organizationId, createdAt])
   @@map("audit_logs")
+}
+
+/// One call to the events API made with an organization's key, whatever its outcome.
+model ApiRequest {
+  id             String   @id @default(cuid())
+  organizationId String
+  apiKeyId       String?
+  /// HTTP status returned, e.g. 202, 400, 429.
+  status         Int
+  /// Machine-readable outcome: accepted, invalid_request, invalid_json, payload_too_large, rate_limited, quota_exceeded, internal_error.
+  outcome        String
+  message        String?
+  /// Events in the payload, and how many were stored.
+  events         Int      @default(0)
+  accepted       Int      @default(0)
+  durationMs     Int      @default(0)
+  /// Start of the request body, for debugging rejected requests.
+  body           String?
+  createdAt      DateTime @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  apiKey       ApiKey?      @relation(fields: [apiKeyId], references: [id], onDelete: SetNull)
+
+  @@index([organizationId, createdAt])
+  @@map("api_requests")
 }

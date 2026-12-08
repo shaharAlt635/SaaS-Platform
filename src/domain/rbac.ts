@@ -18,6 +18,7 @@ export const PERMISSIONS = [
   "analytics:read",
   "api_keys:read",
   "api_keys:manage",
+  "event_types:manage",
   "audit_log:read",
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
@@ -32,6 +33,7 @@ const ADMIN: readonly Permission[] = [
   "members:remove",
   "billing:read",
   "api_keys:manage",
+  "event_types:manage",
   "audit_log:read",
 ];
 const OWNER: readonly Permission[] = [...ADMIN, "organization:delete", "billing:manage"];
@@ -45,7 +47,7 @@ export const ROLE_PERMISSIONS: Readonly<Record<Role, ReadonlySet<Permission>>> =
 
 export const ROLE_META: Readonly<Record<Role, { label: string; description: string }>> = {
   OWNER: { label: "Owner", description: "Full access, including billing and deleting the organization." },
-  ADMIN: { label: "Admin", description: "Manage members, settings and API keys." },
+  ADMIN: { label: "Admin", description: "Manage members, settings, API keys and event types." },
   MEMBER: { label: "Member", description: "View analytics and API keys." },
   VIEWER: { label: "Viewer", description: "Read-only access to analytics." },
 };

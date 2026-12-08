@@ -14,7 +14,9 @@ import type {
   StoredEvent,
   TrackedEvent,
 } from "@/domain/entities";
-import type { DailyPoint, EventFilter, Window } from "@/domain/analytics";
+import type { DailyPoint, EventFilter, EventSort, Window } from "@/domain/analytics";
+import type { ApiRequestEntry, ApiRequestFilter, NewApiRequest, RequestOutcome } from "@/domain/api-requests";
+import type { EventPropertyDefinition, EventSchema, EventType } from "@/domain/event-types";
 import type { BillingInterval, PaidPlanId } from "@/domain/plans";
 import type { Role } from "@/domain/rbac";
 
@@ -90,23 +92,48 @@ export interface AnalyticsRepository {
   /** Inserts events and increments the period usage counter in one transaction. */
   ingest(organizationId: string, events: TrackedEvent[], period: string): Promise<void>;
   usage(organizationId: string, period: string): Promise<number>;
-  totals(organizationId: string, window: Window): Promise<{ events: number; users: number }>;
+  /** Events, and distinct event names, that occurred in the window. */
+  totals(organizationId: string, window: Window): Promise<{ events: number; names: number }>;
   daily(organizationId: string, window: Window): Promise<DailyPoint[]>;
   topEvents(organizationId: string, window: Window, limit: number): Promise<Array<{ name: string; count: number }>>;
-  /**
-   * Events received since `since` that match `filter`, newest first. Pages are keyset-based: from `cursor`,
-   * `direction` "older" (default) returns the events after it and "newer" the ones before it.
-   */
-  recent(
+  /** Events received since `since` that match `filter`, in `sort` order. */
+  list(
     organizationId: string,
-    options: { since: Date; limit: number; filter?: EventFilter; cursor?: string; direction?: "older" | "newer" },
-  ): Promise<{ items: StoredEvent[]; olderCursor: string | null; newerCursor: string | null }>;
+    options: { since: Date; filter?: EventFilter; sort: EventSort; limit: number; offset: number },
+  ): Promise<StoredEvent[]>;
+  /** One event received since `since`, or null. */
+  find(organizationId: string, eventId: string, since: Date): Promise<StoredEvent | null>;
   /** How many events received since `since` match `filter`. */
   count(organizationId: string, options: { since: Date; filter?: EventFilter }): Promise<number>;
   /** Distinct event names received since `since`, alphabetically. */
   eventNames(organizationId: string, since: Date): Promise<string[]>;
   /** Distinct top-level property keys of events received since `since`, alphabetically (at most 100). */
   propertyKeys(organizationId: string, since: Date): Promise<string[]>;
+}
+
+export interface EventTypeInput {
+  name: string;
+  description: string | null;
+  properties: EventPropertyDefinition[];
+}
+
+export interface EventSchemaRepository {
+  /** Whether custom events are accepted, and the organization's event types by name. */
+  get(organizationId: string): Promise<EventSchema>;
+  setCustomEvents(organizationId: string, enabled: boolean): Promise<void>;
+  findType(id: string): Promise<EventType | null>;
+  createType(organizationId: string, data: EventTypeInput): Promise<EventType>;
+  updateType(id: string, data: EventTypeInput): Promise<EventType>;
+  deleteType(id: string): Promise<void>;
+}
+
+export interface ApiRequestRepository {
+  record(entry: NewApiRequest): Promise<void>;
+  /** Requests since `since` matching `filter`, newest first. */
+  list(organizationId: string, options: { since: Date; filter?: ApiRequestFilter; limit: number; offset: number }): Promise<ApiRequestEntry[]>;
+  count(organizationId: string, options: { since: Date; filter?: ApiRequestFilter }): Promise<number>;
+  /** Requests since `since` per outcome. */
+  outcomes(organizationId: string, since: Date): Promise<Array<{ outcome: RequestOutcome; count: number }>>;
 }
 
 export interface AuditLogRepository {
@@ -186,6 +213,8 @@ export interface Dependencies {
   billingEvents: BillingEventRepository;
   apiKeys: ApiKeyRepository;
   analytics: AnalyticsRepository;
+  eventSchema: EventSchemaRepository;
+  apiRequests: ApiRequestRepository;
   auditLogs: AuditLogRepository;
   billing: BillingGateway;
   mailer: Mailer;

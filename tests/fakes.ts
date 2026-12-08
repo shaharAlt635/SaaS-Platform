@@ -3,9 +3,11 @@
  */
 import type { Actor, OrgContext } from "@/application/context";
 import type { BillingWebhookEvent, Dependencies, SubscriptionSnapshot } from "@/application/ports";
-import type { EventFilter } from "@/domain/analytics";
+import type { EventFilter, EventSort } from "@/domain/analytics";
 import type { Subscription } from "@/domain/billing";
 import type { ApiKey, AuditLogEntry, Invitation, Membership, Organization, TrackedEvent, UserSummary } from "@/domain/entities";
+import type { ApiRequestEntry, ApiRequestFilter } from "@/domain/api-requests";
+import type { EventType } from "@/domain/event-types";
 import type { Role } from "@/domain/rbac";
 
 let sequence = 0;
@@ -15,10 +17,11 @@ const id = (prefix: string) => `${prefix}_${++sequence}`;
 const asText = (value: unknown) => (typeof value === "string" ? value : JSON.stringify(value));
 
 /** Mirrors the SQL filters of the Prisma analytics repository. */
-function matchesEventFilter(event: TrackedEvent, filter: EventFilter = {}): boolean {
+function matchesEventFilter(event: TrackedEvent & { receivedAt: Date }, filter: EventFilter = {}): boolean {
   const properties = event.properties ?? {};
+  if (filter.until && event.receivedAt > filter.until) return false;
+  if (filter.names && !filter.names.includes(event.name)) return false;
   if (filter.name && event.name !== filter.name) return false;
-  if (filter.user && event.distinctId !== filter.user) return false;
   if (filter.property) {
     const { key, value } = filter.property;
     if (!(key in properties)) return false;
@@ -26,10 +29,38 @@ function matchesEventFilter(event: TrackedEvent, filter: EventFilter = {}): bool
   }
   if (filter.search) {
     const needle = filter.search.toLowerCase();
-    const haystack = [event.name, event.distinctId ?? "", ...Object.entries(properties).flatMap(([key, value]) => [key, asText(value)])];
+    const haystack = [event.name, ...Object.entries(properties).flatMap(([key, value]) => [key, asText(value)])];
     if (!haystack.some((text) => text.toLowerCase().includes(needle))) return false;
   }
   return true;
+}
+
+/** Postgres jsonb ordering: null < text < numbers < booleans < arrays < objects. */
+const JSON_RANK = (value: unknown) =>
+  value === null ? 0 : typeof value === "string" ? 1 : typeof value === "number" ? 2 : typeof value === "boolean" ? 3 : Array.isArray(value) ? 4 : 5;
+function compareJson(a: unknown, b: unknown): number {
+  if (JSON_RANK(a) !== JSON_RANK(b)) return JSON_RANK(a) - JSON_RANK(b);
+  if (typeof a === "number" && typeof b === "number") return a - b;
+  const [x, y] = [asText(a), asText(b)];
+  return x < y ? -1 : x > y ? 1 : 0;
+}
+
+/** Mirrors the repository's ORDER BY: missing values last, ties newest received first. */
+function sortEvents<T extends TrackedEvent & { receivedAt: Date; seq: number }>(rows: T[], sort: EventSort): T[] {
+  const sign = sort.direction === "asc" ? 1 : -1;
+  const newest = (a: T, b: T) => b.receivedAt.getTime() - a.receivedAt.getTime() || b.seq - a.seq;
+  const value = (row: T): unknown =>
+    sort.field === "occurred"
+      ? row.occurredAt.getTime()
+      : sort.field === "name"
+        ? row.name
+        : row.properties?.[sort.key ?? ""];
+  return [...rows].sort((a, b) => {
+    if (sort.field === "received") return -sign * newest(a, b);
+    const [va, vb] = [value(a), value(b)];
+    if ((va === undefined) !== (vb === undefined)) return va === undefined ? 1 : -1;
+    return sign * compareJson(va ?? null, vb ?? null) || newest(a, b);
+  });
 }
 
 export function createFakeDeps(now = new Date("2026-11-20T12:00:00Z")) {
@@ -41,10 +72,23 @@ export function createFakeDeps(now = new Date("2026-11-20T12:00:00Z")) {
   const processedEvents = new Set<string>();
   const apiKeys: Array<ApiKey & { keyHash: string }> = [];
   const events: Array<TrackedEvent & { organizationId: string; id: string; receivedAt: Date }> = [];
+  const eventTypes: EventType[] = [];
+  const apiRequests: ApiRequestEntry[] = [];
+  const customEvents = new Map<string, boolean>();
   const usage = new Map<string, number>();
   const auditLogs: Array<{ organizationId: string; action: string; actorId: string | null; metadata?: Record<string, unknown> }> = [];
   const sentEmails: Array<{ to: string; subject: string }> = [];
   const webhookQueue: Array<BillingWebhookEvent | null> = [];
+
+  const requestsMatching = (organizationId: string, since: Date, filter: ApiRequestFilter = {}) =>
+    apiRequests.filter(
+      (r) =>
+        r.organizationId === organizationId &&
+        r.createdAt >= since &&
+        (!filter.result || (filter.result === "accepted") === (r.outcome === "accepted")) &&
+        (!filter.outcome || r.outcome === filter.outcome) &&
+        (!filter.apiKeyId || r.apiKey?.id === filter.apiKeyId),
+    );
 
   const deps: Dependencies = {
     organizations: {
@@ -147,26 +191,23 @@ export function createFakeDeps(now = new Date("2026-11-20T12:00:00Z")) {
       usage: async (organizationId, period) => usage.get(`${organizationId}:${period}`) ?? 0,
       totals: async (organizationId, window) => {
         const inWindow = events.filter((e) => e.organizationId === organizationId && e.occurredAt >= window.from && e.occurredAt < window.to);
-        return { events: inWindow.length, users: new Set(inWindow.map((e) => e.distinctId)).size };
+        return { events: inWindow.length, names: new Set(inWindow.map((e) => e.name)).size };
       },
       daily: async () => [],
       topEvents: async () => [],
-      recent: async (organizationId, { since, limit, filter, cursor, direction = "older" }) => {
-        const ordered = events.filter((e) => e.organizationId === organizationId).reverse(); // newest first
-        const at = cursor ? ordered.findIndex((e) => e.id === cursor) : -1;
-        const newer = at >= 0 && direction === "newer";
-        const slice = at < 0 ? ordered : newer ? ordered.slice(0, at) : ordered.slice(at + 1);
-        const candidates = slice.filter((e) => e.receivedAt >= since && matchesEventFilter(e, filter));
-        const page = newer ? candidates.slice(-limit) : candidates.slice(0, limit);
-        const hasMore = candidates.length > limit;
-        const hasOlder = newer ? page.length > 0 : hasMore;
-        const hasNewer = newer ? hasMore : at >= 0;
-        const items = page.map(({ organizationId: _org, ...event }) => event);
-        return {
-          items,
-          olderCursor: hasOlder ? (items.at(-1)?.id ?? null) : null,
-          newerCursor: hasNewer ? (items[0]?.id ?? null) : null,
-        };
+      list: async (organizationId, { since, filter, sort, limit, offset }) => {
+        const rows = events
+          .map((event, seq) => ({ ...event, seq }))
+          .filter((e) => e.organizationId === organizationId && e.receivedAt >= since && matchesEventFilter(e, filter));
+        return sortEvents(rows, sort)
+          .slice(offset, offset + limit)
+          .map(({ organizationId: _org, seq: _seq, ...event }) => event);
+      },
+      find: async (organizationId, eventId, since) => {
+        const event = events.find((e) => e.id === eventId && e.organizationId === organizationId && e.receivedAt >= since);
+        if (!event) return null;
+        const { organizationId: _org, ...stored } = event;
+        return stored;
       },
       count: async (organizationId, { since, filter }) =>
         events.filter((e) => e.organizationId === organizationId && e.receivedAt >= since && matchesEventFilter(e, filter)).length,
@@ -180,6 +221,41 @@ export function createFakeDeps(now = new Date("2026-11-20T12:00:00Z")) {
               .flatMap((e) => Object.keys(e.properties ?? {})),
           ),
         ].sort(),
+    },
+    eventSchema: {
+      get: async (organizationId) => ({
+        customEvents: customEvents.get(organizationId) ?? true,
+        types: eventTypes.filter((t) => t.organizationId === organizationId).sort((a, b) => a.name.localeCompare(b.name)),
+      }),
+      setCustomEvents: async (organizationId, enabled) => void customEvents.set(organizationId, enabled),
+      findType: async (typeId) => eventTypes.find((t) => t.id === typeId) ?? null,
+      createType: async (organizationId, data) => {
+        const type: EventType = { id: id("et"), organizationId, ...data, createdAt: now, updatedAt: now };
+        eventTypes.push(type);
+        return type;
+      },
+      updateType: async (typeId, data) => {
+        const type = eventTypes.find((t) => t.id === typeId)!;
+        Object.assign(type, data, { updatedAt: now });
+        return { ...type };
+      },
+      deleteType: async (typeId) => void eventTypes.splice(eventTypes.findIndex((t) => t.id === typeId), 1),
+    },
+    apiRequests: {
+      record: async ({ apiKeyId, ...entry }) => {
+        const key = apiKeys.find((k) => k.id === apiKeyId);
+        apiRequests.push({ id: id("req"), createdAt: now, apiKey: key ? { id: key.id, name: key.name, prefix: key.prefix } : null, ...entry });
+      },
+      list: async (organizationId, { since, filter, limit, offset }) =>
+        requestsMatching(organizationId, since, filter)
+          .reverse()
+          .slice(offset, offset + limit),
+      count: async (organizationId, { since, filter }) => requestsMatching(organizationId, since, filter).length,
+      outcomes: async (organizationId, since) => {
+        const counts = new Map<ApiRequestEntry["outcome"], number>();
+        for (const r of requestsMatching(organizationId, since)) counts.set(r.outcome, (counts.get(r.outcome) ?? 0) + 1);
+        return [...counts].map(([outcome, count]) => ({ outcome, count }));
+      },
     },
     auditLogs: {
       record: async (entry) => void auditLogs.push(entry),
@@ -228,7 +304,7 @@ export function createFakeDeps(now = new Date("2026-11-20T12:00:00Z")) {
   return {
     deps,
     now,
-    state: { organizations, memberships, invitations, subscriptions, apiKeys, events, auditLogs, sentEmails, webhookQueue, processedEvents },
+    state: { organizations, memberships, invitations, subscriptions, apiKeys, events, eventTypes, customEvents, apiRequests, auditLogs, sentEmails, webhookQueue, processedEvents },
     addUser,
     addOrg,
     join,

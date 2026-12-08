@@ -1,5 +1,5 @@
-/** URL parameters of the events page, in the order they appear in links. */
-const EVENTS_PARAMS = ["q", "name", "user", "prop", "value", "range", "cursor", "dir", "at"] as const;
+/** URL parameters of the events page (and its export), in the order they appear in links. */
+const EVENTS_PARAMS = ["q", "name", "prop", "value", "range", "sort", "order", "page", "format"] as const;
 
 export type EventsParams = { [Key in (typeof EVENTS_PARAMS)[number]]?: string | number | null };
 

@@ -48,7 +48,6 @@ function generateEvents(random: () => number, organizationId: string, days: numb
     return "page_view";
   };
 
-  const users = Array.from({ length: Math.round(baseline * 8) }, (_, i) => `user_${(i + 1).toString().padStart(5, "0")}`);
   const events = [];
   for (let d = days - 1; d >= 0; d--) {
     const dayStart = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()) - d * DAY;
@@ -57,16 +56,12 @@ function generateEvents(random: () => number, organizationId: string, days: numb
     const seasonality = weekday === 0 || weekday === 6 ? 0.55 : 1;
     const elapsed = d === 0 ? (now.getTime() - dayStart) / DAY : 1; // today is partial
     const count = Math.round(baseline * growth * seasonality * (0.85 + random() * 0.3) * elapsed);
-    // The audience grows too: each day draws from a larger slice of the user pool.
-    const audience = users.slice(0, Math.max(10, Math.round(users.length * (0.3 + (0.7 * (days - d)) / days))));
-    const daily = Array.from({ length: Math.max(5, Math.round(count / 6)) }, () => pick(audience));
     for (let i = 0; i < count; i++) {
       const name = eventName();
       const occurredAt = new Date(dayStart + random() * DAY * elapsed);
       events.push({
         organizationId,
         name,
-        distinctId: pick(daily),
         properties:
           name === "page_view"
             ? { path: pick(PAGES) }
@@ -118,6 +113,21 @@ export async function seedDemoData(db: PrismaClient, now = new Date()): Promise<
           currentPeriodEnd: new Date(now.getTime() + 20 * DAY),
         },
       },
+      // A few of the events it sends are documented; custom types stay on, so the rest are accepted too.
+      eventTypes: {
+        create: [
+          { name: "page_view", description: "A page was opened.", properties: [{ key: "path", type: "string" }] },
+          {
+            name: "purchase",
+            description: "An order was paid.",
+            properties: [
+              { key: "amount", type: "number" },
+              { key: "currency", type: "string" },
+            ],
+          },
+          { name: "signup", description: "A new account was created.", properties: [] },
+        ],
+      },
     },
   });
 
@@ -141,7 +151,7 @@ export async function seedDemoData(db: PrismaClient, now = new Date()): Promise<
   }
 
   const secret = `${API_KEY_PREFIX}${generateToken(30)}`;
-  await db.apiKey.create({
+  const key = await db.apiKey.create({
     data: {
       organizationId: acme.id,
       name: "Production web app",
@@ -150,6 +160,33 @@ export async function seedDemoData(db: PrismaClient, now = new Date()): Promise<
       createdById: owner.id,
       lastUsedAt: new Date(now.getTime() - 3 * 60_000),
     },
+  });
+
+  // A week of request log: mostly accepted, with a few of each kind of problem.
+  const problems = [
+    { status: 400, outcome: "invalid_request", message: "Event names can't be empty.", body: '{"name":"","properties":{"plan":"pro"}}' },
+    { status: 400, outcome: "invalid_json", message: "Request body must be valid JSON.", body: '{"name":"page_view",' },
+    { status: 429, outcome: "rate_limited", message: "Too many requests.", body: null },
+    { status: 500, outcome: "internal_error", message: "Something went wrong.", body: '{"name":"purchase","properties":{"amount":42}}' },
+  ] as const;
+  await db.apiRequest.createMany({
+    data: Array.from({ length: 240 }, (_, i) => {
+      const createdAt = new Date(now.getTime() - (i / 240) * 7 * DAY - random() * 30 * 60_000);
+      const problem = random() < 0.06 ? problems[Math.floor(random() * problems.length)]! : null;
+      const events = !problem && random() < 0.3 ? 1 + Math.floor(random() * 20) : 1;
+      return {
+        organizationId: acme.id,
+        apiKeyId: key.id,
+        status: problem?.status ?? 202,
+        outcome: problem?.outcome ?? "accepted",
+        message: problem?.message ?? null,
+        events: problem ? (problem.body === null ? 0 : 1) : events,
+        accepted: problem ? 0 : events,
+        durationMs: 4 + Math.floor(random() * (problem ? 20 : 60)),
+        body: problem ? problem.body : JSON.stringify(events > 1 ? { events: Array.from({ length: events }, () => ({ name: "page_view", properties: { path: "/" } })) } : { name: "page_view", properties: { path: "/pricing" } }),
+        createdAt,
+      };
+    }),
   });
 
   await db.invitation.create({

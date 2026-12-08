@@ -29,6 +29,16 @@ export function describeAuditEntry(entry: AuditLogEntry): string {
       return `created API key “${String(m.name)}”`;
     case "api_key.revoked":
       return `revoked API key “${String(m.name)}”`;
+    case "event_type.created":
+      return `defined the event type “${String(m.name)}”`;
+    case "event_type.updated":
+      return `updated the event type “${String(m.name)}”`;
+    case "event_type.deleted":
+      return `deleted the event type “${String(m.name)}”`;
+    case "event_types.custom_changed":
+      return m.enabled ? "turned on custom types: any event is accepted" : "turned off custom types: only defined event types are accepted";
+    case "events.exported":
+      return `exported ${Number(m.rows).toLocaleString("en-US")} events as ${String(m.format).toUpperCase()}`;
     case "billing.checkout_started":
       return `started checkout for ${String(m.plan).toLowerCase()}`;
     case "billing.subscription_updated":
