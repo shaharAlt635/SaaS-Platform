@@ -36,7 +36,7 @@ Permissions live in a single matrix in [src/domain/rbac.ts](../src/domain/rbac.t
 
 | Permission | Owner | Admin | Member | Viewer |
 | --- | :-: | :-: | :-: | :-: |
-| `organization:read`, `members:read`, `analytics:read` | ✓ | ✓ | ✓ | ✓ |
+| `members:read`, `analytics:read` (reading the organization itself needs only membership) | ✓ | ✓ | ✓ | ✓ |
 | `api_keys:read` | ✓ | ✓ | ✓ | |
 | `organization:update`, `members:invite` / `update` / `remove`, `api_keys:manage`, `billing:read`, `audit_log:read` | ✓ | ✓ | | |
 | `organization:delete`, `billing:manage` | ✓ | | | |

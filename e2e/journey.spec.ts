@@ -25,9 +25,10 @@ test("a new user signs up, creates an organization, sends events and sees them",
   await expect(page.locator("#org-slug")).toHaveValue(`e2e-org-${suffix}`);
   await page.getByRole("button", { name: "Create organization" }).click();
 
-  const orgUrl = new RegExp(`/o/e2e-org-${suffix}$`);
+  // An organization opens on its analytics, which point to API keys until events arrive.
+  const orgUrl = new RegExp(`/o/e2e-org-${suffix}/analytics$`);
   await expect(page).toHaveURL(orgUrl);
-  await expect(page.getByText("Send your first event")).toBeVisible();
+  await expect(page.getByText("No events in this period")).toBeVisible();
 
   // Signed in, the root goes straight to the dashboard.
   await page.goto("/");

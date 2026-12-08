@@ -6,7 +6,6 @@ import {
   ChevronsUpDown,
   CreditCard,
   KeyRound,
-  LayoutDashboard,
   LogOut,
   Menu,
   Plus,
@@ -50,13 +49,13 @@ interface ShellProps {
   children: React.ReactNode;
 }
 
-type NavItem = { href: string; label: string; icon: React.ComponentType<{ className?: string }>; permission: Permission };
+/** `permission` omitted: every member sees the item. */
+type NavItem = { href: string; label: string; icon: React.ComponentType<{ className?: string }>; permission?: Permission };
 
 const NAV: Array<{ label: string; items: NavItem[] }> = [
   {
     label: "Insights",
     items: [
-      { href: "", label: "Overview", icon: LayoutDashboard, permission: "organization:read" },
       { href: "/analytics", label: "Analytics", icon: ChartColumn, permission: "analytics:read" },
       { href: "/events", label: "Events", icon: Rows3, permission: "analytics:read" },
     ],
@@ -67,7 +66,7 @@ const NAV: Array<{ label: string; items: NavItem[] }> = [
       { href: "/members", label: "Members", icon: Users, permission: "members:read" },
       { href: "/billing", label: "Billing", icon: CreditCard, permission: "billing:read" },
       { href: "/api-keys", label: "API keys", icon: KeyRound, permission: "api_keys:read" },
-      { href: "/settings", label: "Settings", icon: Settings, permission: "organization:read" },
+      { href: "/settings", label: "Settings", icon: Settings },
     ],
   },
 ];
@@ -142,7 +141,7 @@ function SidebarContent({
       </div>
       <nav aria-label="Main" className="grid gap-5 px-3 pt-1">
         {NAV.map((group) => {
-          const items = group.items.filter((item) => allowed.has(item.permission));
+          const items = group.items.filter((item) => !item.permission || allowed.has(item.permission));
           if (items.length === 0) return null;
           const headingId = `nav-${group.label.toLowerCase()}`;
           return (
@@ -152,7 +151,7 @@ function SidebarContent({
               </p>
               {items.map(({ href, label, icon: Icon }) => {
                 const target = base + href;
-                const active = href === "" ? pathname === base : pathname.startsWith(target);
+                const active = pathname.startsWith(target);
                 return (
                   <Link
                     key={label}

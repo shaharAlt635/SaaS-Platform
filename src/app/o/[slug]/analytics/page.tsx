@@ -1,8 +1,10 @@
-import { Activity, ChartColumn, Lock, Users, Zap } from "lucide-react";
+import { Activity, ChartColumn, KeyRound, Lock, Users, Zap } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { can } from "@/application/context";
 import { getAnalytics } from "@/application/use-cases/analytics";
 import { EmptyState, PageHeader, StatCard } from "@/components/shared";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { ANALYTICS_RANGES, type AnalyticsRange, RANGE_DAYS, RANGE_LABELS } from "@/domain/analytics";
 import { RefreshButton } from "@/components/client";
@@ -81,7 +83,20 @@ export default async function AnalyticsPage({
 
       {report.totals.events === 0 ? (
         <Card className="mt-4">
-          <EmptyState icon={ChartColumn} title="No events in this period" description="Send events with an API key to see them here." />
+          <EmptyState
+            icon={ChartColumn}
+            title="No events in this period"
+            description="Send events with an API key to see them here."
+            action={
+              can(ctx, "api_keys:read") && (
+                <Button asChild size="sm" variant="outline">
+                  <Link href={`${base}/api-keys`}>
+                    <KeyRound /> API keys
+                  </Link>
+                </Button>
+              )
+            }
+          />
         </Card>
       ) : (
         <div className="mt-4 grid gap-4 xl:grid-cols-3">

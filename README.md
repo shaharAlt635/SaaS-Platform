@@ -12,7 +12,7 @@ A production-grade SaaS dashboard: authentication, organizations, role-based acc
 ![Stripe](https://img.shields.io/badge/Billing-Stripe-635bff?logo=stripe&logoColor=fff)
 ![Tests](https://img.shields.io/badge/tests-149_passing-2ea44f)
 
-<img src="docs/screenshots/overview.png" alt="Organization overview: KPIs, events per day and recent team activity" width="900">
+<img src="docs/screenshots/analytics.png" alt="Analytics: KPIs, events per day and top events" width="900">
 
 </div>
 
@@ -42,13 +42,13 @@ Each account shows role-based access from a different side:
 
 | | |
 | :-: | :-: |
-| <img src="docs/screenshots/analytics.png" alt="Analytics with KPIs, daily events and top events" width="440"><br>**Analytics** — 7/30/90-day and 12-month ranges, gated by plan | <img src="docs/screenshots/overview-dark.png" alt="Overview in dark mode" width="440"><br>**Dark mode** — tokens tuned per theme |
-| <img src="docs/screenshots/events.png" alt="Event explorer listing individual events with properties" width="440"><br>**Events** — every API event, filterable, with in-place refresh | <img src="docs/screenshots/members.png" alt="Members table with role selectors and pending invitations" width="440"><br>**Members** — roles, invitations, seat limits |
+| <img src="docs/screenshots/analytics-dark.png" alt="Analytics in dark mode" width="440"><br>**Dark mode** — tokens tuned per theme | <img src="docs/screenshots/events.png" alt="Event explorer listing individual events with properties" width="440"><br>**Events** — every API event, filterable, with in-place refresh |
+| <img src="docs/screenshots/members.png" alt="Members table with role selectors and pending invitations" width="440"><br>**Members** — roles, invitations, seat limits | <img src="docs/screenshots/audit-log.png" alt="Recent activity (audit log) on the members page" width="440"><br>**Recent activity** — audit log of who changed what, when (Pro+) |
 | <img src="docs/screenshots/billing.png" alt="Billing page with plan, usage meters and plan cards" width="440"><br>**Billing** — plan, usage meters, Stripe Checkout | <img src="docs/screenshots/api-keys.png" alt="API keys page with usage instructions" width="440"><br>**API keys** — hashed, shown once, revocable |
-| <img src="docs/screenshots/audit-log.png" alt="Recent activity (audit log) on the members page" width="440"><br>**Recent activity** — audit log of who changed what, when (Pro+) | <img src="docs/screenshots/viewer-access-denied.png" alt="Viewer sees access denied on the billing page" width="440"><br>**RBAC** — a Viewer opening Billing by URL |
+| <img src="docs/screenshots/settings.png" alt="Organization settings with name, URL, roles and danger zone" width="440"><br>**Settings** — name and URL, what each role can do, leave or delete | <img src="docs/screenshots/viewer-access-denied.png" alt="Viewer sees access denied on the billing page" width="440"><br>**RBAC** — a Viewer opening Billing by URL |
 
 <p align="center">
-  <img src="docs/screenshots/mobile-overview.png" alt="Overview on a phone" width="220">
+  <img src="docs/screenshots/mobile-analytics.png" alt="Analytics on a phone" width="220">
   &nbsp;&nbsp;
   <img src="docs/screenshots/mobile-navigation.png" alt="Navigation drawer on a phone" width="220">
 </p>
@@ -92,9 +92,9 @@ Threat model, controls and the test that proves each one: **[docs/SECURITY.md](d
 
 | Suite | Count | What it covers |
 | --- | --: | --- |
-| Unit | 118 | Domain rules, use cases with in-memory fakes, the full role × operation authorization matrix, tenant isolation, demo read-only mode, Stripe adapter with real signatures |
+| Unit | 115 | Domain rules, use cases with in-memory fakes, the full role × operation authorization matrix, tenant isolation, demo read-only mode, Stripe adapter with real signatures |
 | Integration | 22 | Real Postgres: constraints, transaction rollback, cascades, UTC analytics SQL, audit pagination, HTTP route handlers end to end |
-| End-to-end | 7 (+2) | Playwright: sign-up → org → API key → ingest → dashboard → event explorer with in-place refresh; RBAC per role in the UI; mobile navigation; demo-mode smoke test |
+| End-to-end | 7 (+3) | Playwright: sign-up → org → API key → ingest → dashboard → event explorer with in-place refresh; RBAC per role in the UI; mobile navigation; demo-mode smoke test |
 
 ```bash
 npm test                 # unit + integration (integration needs TEST_DATABASE_URL, otherwise skipped)

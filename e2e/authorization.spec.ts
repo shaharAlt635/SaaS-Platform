@@ -51,13 +51,12 @@ test.describe("role-based access in the UI", () => {
   test("owners see every section", async ({ page }) => {
     await signIn(page, demoUsers.owner);
     const nav = mainNav(page);
-    const groups = { Insights: ["Overview", "Analytics", "Events"], Organization: ["Members", "Billing", "API keys", "Settings"] };
+    const groups = { Insights: ["Analytics", "Events"], Organization: ["Members", "Billing", "API keys", "Settings"] };
     for (const [group, links] of Object.entries(groups)) {
       for (const name of links) {
         await expect(nav.getByRole("group", { name: group }).getByRole("link", { name })).toBeVisible();
       }
     }
-    await expect(page.getByRole("heading", { name: "Organization Recent Activity" })).toBeVisible();
 
     // Recent activity sits on the members page; the old audit log URL lands on it.
     await page.goto("/o/acme/activity");

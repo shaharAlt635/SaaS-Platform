@@ -22,8 +22,12 @@ const nextConfig: NextConfig = {
     return [{ source: "/:path*", headers: securityHeaders }];
   },
   async redirects() {
-    // The audit log lives on the members page, as "Recent activity".
-    return [{ source: "/o/:slug/activity", destination: "/o/:slug/members#activity", permanent: false }];
+    return [
+      // There's no overview page: an organization opens on its analytics.
+      { source: "/o/:slug", destination: "/o/:slug/analytics", permanent: false },
+      // The audit log lives on the members page, as "Recent activity".
+      { source: "/o/:slug/activity", destination: "/o/:slug/members#activity", permanent: false },
+    ];
   },
 };
 

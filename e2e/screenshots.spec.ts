@@ -31,7 +31,6 @@ for (const scheme of ["light", "dark"] as const) {
     const suffix = scheme === "dark" ? "-dark" : "";
 
     await signIn(page, demoUsers.owner);
-    await shoot(page, "/o/acme", `overview${suffix}`);
     await shoot(page, "/o/acme/analytics?range=90d", `analytics${suffix}`);
     if (scheme === "dark") return;
 
@@ -39,6 +38,7 @@ for (const scheme of ["light", "dark"] as const) {
     await shoot(page, "/o/acme/members", "members");
     await shoot(page, "/o/acme/billing", "billing", { height: 1080 });
     await shoot(page, "/o/acme/api-keys", "api-keys");
+    await shoot(page, "/o/acme/settings", "settings");
     await shoot(page, "/o/acme/members#activity", "audit-log");
 
     // Authorization, as seen by a Viewer.
@@ -55,7 +55,7 @@ test("capture mobile", async ({ browser }) => {
   await signIn(page, demoUsers.owner);
   await page.goto("/o/acme");
   await settle(page);
-  await page.screenshot({ path: `${OUT}/mobile-overview.png` });
+  await page.screenshot({ path: `${OUT}/mobile-analytics.png` });
   await expect(async () => {
     await page.getByRole("button", { name: "Open navigation" }).click();
     await expect(page.getByRole("dialog")).toBeVisible({ timeout: 1_000 });

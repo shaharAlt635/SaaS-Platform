@@ -5,8 +5,8 @@
 export const ROLES = ["OWNER", "ADMIN", "MEMBER", "VIEWER"] as const;
 export type Role = (typeof ROLES)[number];
 
+// Reading the organization itself needs only membership, which every request resolves first.
 export const PERMISSIONS = [
-  "organization:read",
   "organization:update",
   "organization:delete",
   "members:read",
@@ -22,7 +22,7 @@ export const PERMISSIONS = [
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
-const VIEWER: readonly Permission[] = ["organization:read", "members:read", "analytics:read"];
+const VIEWER: readonly Permission[] = ["members:read", "analytics:read"];
 const MEMBER: readonly Permission[] = [...VIEWER, "api_keys:read"];
 const ADMIN: readonly Permission[] = [
   ...MEMBER,

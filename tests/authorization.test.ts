@@ -12,7 +12,6 @@ import { getBillingOverview, openBillingPortal, startCheckout } from "@/applicat
 import { INVITATIONS_DISABLED_MESSAGE, inviteMember, listInvitations, revokeInvitation } from "@/application/use-cases/invitations";
 import { changeMemberRole, listMembers, removeMember } from "@/application/use-cases/members";
 import { deleteOrganization, updateOrganization } from "@/application/use-cases/organizations";
-import { getOverview } from "@/application/use-cases/overview";
 import { ForbiddenError, NotFoundError } from "@/domain/errors";
 import { hasPermission, type Permission, PERMISSIONS, ROLES, type Role } from "@/domain/rbac";
 import { createFakeDeps } from "./fakes";
@@ -57,7 +56,6 @@ interface Case {
 }
 
 const CASES: Case[] = [
-  { name: "view overview", permission: "organization:read", mutates: false, run: (fx, ctx) => getOverview(fx.deps, ctx) },
   {
     name: "update organization",
     permission: "organization:update",
@@ -148,7 +146,7 @@ describe("read-only (public demo) organizations", () => {
   it("still allows reads", async () => {
     const fx = await buildReadOnlyOrg();
     const ctx = fx.ctxFor(fx.org, fx.actors.OWNER);
-    await expect(getOverview(fx.deps, ctx)).resolves.toBeDefined();
+    await expect(getAnalytics(fx.deps, ctx, {})).resolves.toBeDefined();
     await expect(listMembers(fx.deps, ctx)).resolves.toHaveLength(5);
   });
 });
