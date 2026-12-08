@@ -3,12 +3,34 @@
  */
 import type { Actor, OrgContext } from "@/application/context";
 import type { BillingWebhookEvent, Dependencies, SubscriptionSnapshot } from "@/application/ports";
+import type { EventFilter } from "@/domain/analytics";
 import type { Subscription } from "@/domain/billing";
 import type { ApiKey, AuditLogEntry, Invitation, Membership, Organization, TrackedEvent, UserSummary } from "@/domain/entities";
 import type { Role } from "@/domain/rbac";
 
 let sequence = 0;
 const id = (prefix: string) => `${prefix}_${++sequence}`;
+
+/** Postgres `->>` gives strings as-is and anything else as JSON text. */
+const asText = (value: unknown) => (typeof value === "string" ? value : JSON.stringify(value));
+
+/** Mirrors the SQL filters of the Prisma analytics repository. */
+function matchesEventFilter(event: TrackedEvent, filter: EventFilter = {}): boolean {
+  const properties = event.properties ?? {};
+  if (filter.name && event.name !== filter.name) return false;
+  if (filter.user && event.distinctId !== filter.user) return false;
+  if (filter.property) {
+    const { key, value } = filter.property;
+    if (!(key in properties)) return false;
+    if (value !== undefined && asText(properties[key]) !== value) return false;
+  }
+  if (filter.search) {
+    const needle = filter.search.toLowerCase();
+    const haystack = [event.name, event.distinctId ?? "", ...Object.entries(properties).flatMap(([key, value]) => [key, asText(value)])];
+    if (!haystack.some((text) => text.toLowerCase().includes(needle))) return false;
+  }
+  return true;
+}
 
 export function createFakeDeps(now = new Date("2026-11-20T12:00:00Z")) {
   const users = new Map<string, UserSummary>();
@@ -129,17 +151,35 @@ export function createFakeDeps(now = new Date("2026-11-20T12:00:00Z")) {
       },
       daily: async () => [],
       topEvents: async () => [],
-      recent: async (organizationId, { since, limit, cursor, name }) => {
-        const all = events
-          .filter((e) => e.organizationId === organizationId && e.receivedAt >= since && (!name || e.name === name))
-          .reverse();
-        const start = cursor ? all.findIndex((e) => e.id === cursor) + 1 : 0;
-        const page = all.slice(start, start + limit);
+      recent: async (organizationId, { since, limit, filter, cursor, direction = "older" }) => {
+        const ordered = events.filter((e) => e.organizationId === organizationId).reverse(); // newest first
+        const at = cursor ? ordered.findIndex((e) => e.id === cursor) : -1;
+        const newer = at >= 0 && direction === "newer";
+        const slice = at < 0 ? ordered : newer ? ordered.slice(0, at) : ordered.slice(at + 1);
+        const candidates = slice.filter((e) => e.receivedAt >= since && matchesEventFilter(e, filter));
+        const page = newer ? candidates.slice(-limit) : candidates.slice(0, limit);
+        const hasMore = candidates.length > limit;
+        const hasOlder = newer ? page.length > 0 : hasMore;
+        const hasNewer = newer ? hasMore : at >= 0;
         const items = page.map(({ organizationId: _org, ...event }) => event);
-        return { items, nextCursor: start + limit < all.length ? (page.at(-1)?.id ?? null) : null };
+        return {
+          items,
+          olderCursor: hasOlder ? (items.at(-1)?.id ?? null) : null,
+          newerCursor: hasNewer ? (items[0]?.id ?? null) : null,
+        };
       },
+      count: async (organizationId, { since, filter }) =>
+        events.filter((e) => e.organizationId === organizationId && e.receivedAt >= since && matchesEventFilter(e, filter)).length,
       eventNames: async (organizationId, since) =>
         [...new Set(events.filter((e) => e.organizationId === organizationId && e.receivedAt >= since).map((e) => e.name))].sort(),
+      propertyKeys: async (organizationId, since) =>
+        [
+          ...new Set(
+            events
+              .filter((e) => e.organizationId === organizationId && e.receivedAt >= since)
+              .flatMap((e) => Object.keys(e.properties ?? {})),
+          ),
+        ].sort(),
     },
     auditLogs: {
       record: async (entry) => void auditLogs.push(entry),

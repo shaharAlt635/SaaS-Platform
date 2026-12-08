@@ -14,7 +14,7 @@ import type {
   StoredEvent,
   TrackedEvent,
 } from "@/domain/entities";
-import type { DailyPoint, Window } from "@/domain/analytics";
+import type { DailyPoint, EventFilter, Window } from "@/domain/analytics";
 import type { BillingInterval, PaidPlanId } from "@/domain/plans";
 import type { Role } from "@/domain/rbac";
 
@@ -93,13 +93,20 @@ export interface AnalyticsRepository {
   totals(organizationId: string, window: Window): Promise<{ events: number; users: number }>;
   daily(organizationId: string, window: Window): Promise<DailyPoint[]>;
   topEvents(organizationId: string, window: Window, limit: number): Promise<Array<{ name: string; count: number }>>;
-  /** Most recently received events first, cursor-paginated. */
+  /**
+   * Events received since `since` that match `filter`, newest first. Pages are keyset-based: from `cursor`,
+   * `direction` "older" (default) returns the events after it and "newer" the ones before it.
+   */
   recent(
     organizationId: string,
-    options: { since: Date; limit: number; cursor?: string; name?: string },
-  ): Promise<{ items: StoredEvent[]; nextCursor: string | null }>;
+    options: { since: Date; limit: number; filter?: EventFilter; cursor?: string; direction?: "older" | "newer" },
+  ): Promise<{ items: StoredEvent[]; olderCursor: string | null; newerCursor: string | null }>;
+  /** How many events received since `since` match `filter`. */
+  count(organizationId: string, options: { since: Date; filter?: EventFilter }): Promise<number>;
   /** Distinct event names received since `since`, alphabetically. */
   eventNames(organizationId: string, since: Date): Promise<string[]>;
+  /** Distinct top-level property keys of events received since `since`, alphabetically (at most 100). */
+  propertyKeys(organizationId: string, since: Date): Promise<string[]>;
 }
 
 export interface AuditLogRepository {

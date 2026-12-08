@@ -204,7 +204,7 @@ describe("billing", () => {
 });
 
 describe("event explorer", () => {
-  it("lists events newest first, filters by name and paginates", async () => {
+  it("lists events newest first, filters by name and pages both ways", async () => {
     const { deps, owner, addOrg, ctxFor } = setup();
     const org = await addOrg(owner);
     const ctx = ctxFor(org, owner);
@@ -217,10 +217,18 @@ describe("event explorer", () => {
     expect(first.items[0]).toMatchObject({ name: "my_test", distinctId: "me", properties: { plan: "pro" } });
     expect(first.names).toEqual(["my_test", "page_view", "signup"]);
 
-    const second = await listEvents(deps, ctx, { cursor: first.nextCursor });
+    expect(first.total).toBe(61);
+    expect(first.newerCursor).toBeNull();
+
+    const second = await listEvents(deps, ctx, { cursor: first.olderCursor });
     expect(second.items).toHaveLength(11);
-    expect(second.nextCursor).toBeNull();
+    expect(second.olderCursor).toBeNull();
     expect(new Set([...first.items, ...second.items].map((e) => e.id)).size).toBe(61);
+
+    const back = await listEvents(deps, ctx, { cursor: second.newerCursor, dir: "newer" });
+    expect(back.items.map((e) => e.id)).toEqual(first.items.map((e) => e.id));
+    expect(back.newerCursor).toBeNull();
+    expect(back.olderCursor).toBe(first.olderCursor);
 
     const filtered = await listEvents(deps, ctx, { name: "signup" });
     expect(filtered.items.every((e) => e.name === "signup")).toBe(true);
@@ -233,10 +241,43 @@ describe("event explorer", () => {
     const old = new Date(now.getTime() - 8 * 86_400_000);
     state.events.push({ id: "old", organizationId: org.id, name: "ancient", distinctId: null, properties: null, occurredAt: old, receivedAt: old });
 
-    const page = await listEvents(deps, ctxFor(org, owner), { name: { $ne: null }, cursor: 42 });
+    const page = await listEvents(deps, ctxFor(org, owner), { name: { $ne: null }, cursor: 42, q: ["a", "b"], dir: "sideways", range: "90d", value: "x" });
     expect(page.historyDays).toBe(7);
     expect(page.items).toHaveLength(0);
+    expect(page.total).toBe(0);
     expect(page.names).toEqual([]);
-    expect(page.name).toBeNull();
+    // 90 days is beyond the Free plan's history, and a value means nothing without a property.
+    expect(page.ranges).toEqual(["1h", "24h"]);
+    expect(page.filters).toEqual({ q: null, name: null, user: null, prop: null, value: null, range: null });
+  });
+
+  it("combines search, user, property, and time filters", async () => {
+    const { deps, owner, addOrg, ctxFor, state, now } = setup();
+    const org = await addOrg(owner);
+    const ctx = ctxFor(org, owner);
+    const twoHoursAgo = new Date(now.getTime() - 2 * 3_600_000);
+    state.events.push({ id: "earlier", organizationId: org.id, name: "signup", distinctId: "carol", properties: null, occurredAt: twoHoursAgo, receivedAt: twoHoursAgo });
+    const { apiKey } = await createApiKey(deps, ctx, { name: "Backend" });
+    await ingestEvents(deps, apiKey, {
+      events: [
+        { name: "page_view", distinctId: "alice", properties: { path: "/pricing", plan: "pro" } },
+        { name: "page_view", distinctId: "bob", properties: { path: "/docs", visits: 3 } },
+        { name: "signup", distinctId: "alice", properties: { plan: "free" } },
+      ],
+    });
+    const find = async (input: Record<string, unknown>) => (await listEvents(deps, ctx, input)).items.map((e) => `${e.name}:${e.distinctId}`);
+
+    expect(await find({ user: "alice" })).toEqual(["signup:alice", "page_view:alice"]);
+    expect(await find({ q: "PRICING" })).toEqual(["page_view:alice"]);
+    expect(await find({ prop: "plan" })).toEqual(["signup:alice", "page_view:alice"]);
+    expect(await find({ prop: "plan", value: "pro" })).toEqual(["page_view:alice"]);
+    expect(await find({ prop: "visits", value: "3" })).toEqual(["page_view:bob"]);
+    expect(await find({ name: "signup" })).toEqual(["signup:alice", "signup:carol"]);
+    expect(await find({ name: "signup", range: "1h" })).toEqual(["signup:alice"]);
+
+    const page = await listEvents(deps, ctx, { q: "alice", prop: "plan", value: "free", range: "24h" });
+    expect(page.total).toBe(1);
+    expect(page.filters).toEqual({ q: "alice", name: null, user: null, prop: "plan", value: "free", range: "24h" });
+    expect(page.propertyKeys).toEqual(["path", "plan", "visits"]);
   });
 });

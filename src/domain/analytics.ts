@@ -23,6 +23,38 @@ export interface Window {
 
 const DAY_MS = 86_400_000;
 
+/** Time filters for the event explorer. Without one, it covers the plan's whole history window. */
+export const EVENT_RANGES = ["1h", "24h", "7d", "30d", "90d"] as const;
+export type EventRange = (typeof EVENT_RANGES)[number];
+
+export const EVENT_RANGE_MS: Readonly<Record<EventRange, number>> = {
+  "1h": 3_600_000,
+  "24h": DAY_MS,
+  "7d": 7 * DAY_MS,
+  "30d": 30 * DAY_MS,
+  "90d": 90 * DAY_MS,
+};
+
+export const EVENT_RANGE_LABELS: Readonly<Record<EventRange, string>> = {
+  "1h": "Last hour",
+  "24h": "Last 24 hours",
+  "7d": "Last 7 days",
+  "30d": "Last 30 days",
+  "90d": "Last 90 days",
+};
+
+/** Event explorer filters. Every field that is set narrows the result. */
+export interface EventFilter {
+  /** Exact event name. */
+  name?: string;
+  /** Exact user ID (`distinctId`). */
+  user?: string;
+  /** Case-insensitive text in the event name, user ID, or any property key or value. */
+  search?: string;
+  /** Events that have this property; with `value`, only where it equals that value as text. */
+  property?: { key: string; value?: string };
+}
+
 export function startOfUtcDay(date: Date): Date {
   return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
 }

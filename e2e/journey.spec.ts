@@ -70,7 +70,27 @@ test("a new user signs up, creates an organization, sends events and sees them",
   await expect(page.getByRole("row").nth(1)).toContainText("source: e2e");
   expect(await page.evaluate(() => (window as unknown as { __marker?: boolean }).__marker)).toBe(true);
 
-  await page.getByLabel("Filter by event name").selectOption("page_view");
+  // Each event expands to its full details.
+  await page.getByRole("button", { name: "Show details for my_test" }).click();
+  await expect(page.getByText('"source": "e2e"')).toBeVisible();
+  await page.getByRole("button", { name: "Hide details for my_test" }).click();
+
+  // Property chips narrow the list to that value; active filters show as removable chips.
+  await page.getByRole("link", { name: "source: e2e" }).click();
+  await expect(page).toHaveURL(/prop=source&value=e2e/);
+  await expect(page.getByRole("row")).toHaveCount(2);
+  await expect(page.getByText("1 matching event from the last 7 days")).toBeVisible();
+  await page.getByRole("link", { name: "Remove filter Property: source = e2e" }).click();
+  await expect(page.getByRole("row")).toHaveCount(5);
+
+  // Search covers user IDs and properties, case-insensitively.
+  await page.getByLabel("Search", { exact: true }).fill("U2");
+  await page.getByLabel("Search", { exact: true }).press("Enter");
+  await expect(page).toHaveURL(/q=U2/);
+  await expect(page.getByRole("row")).toHaveCount(3);
+
+  await page.getByRole("link", { name: "Clear all" }).click();
+  await page.getByLabel("Event", { exact: true }).selectOption("page_view");
   await expect(page).toHaveURL(/name=page_view/);
   await expect(page.getByRole("row")).toHaveCount(3);
 

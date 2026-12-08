@@ -2,6 +2,10 @@ import {
   ANALYTICS_RANGES,
   type AnalyticsRange,
   type DailyPoint,
+  EVENT_RANGE_MS,
+  EVENT_RANGES,
+  type EventFilter,
+  type EventRange,
   fillDailySeries,
   percentChange,
   RANGE_DAYS,
@@ -85,14 +89,32 @@ export async function ingestEvents(
   return { accepted: tracked.length };
 }
 
-const EVENTS_PAGE_SIZE = 50;
+export const EVENTS_PAGE_SIZE = 50;
 const DAY_MS = 86_400_000;
+
+/** The filters in effect after validation; `null` means not set (or not allowed, for `range`). */
+export interface EventFilters {
+  q: string | null;
+  name: string | null;
+  user: string | null;
+  prop: string | null;
+  value: string | null;
+  range: EventRange | null;
+}
 
 export interface EventsPage {
   items: StoredEvent[];
-  nextCursor: string | null;
+  /** Pass as `cursor` (with `dir` "older") for the next page of older events. */
+  olderCursor: string | null;
+  /** Pass as `cursor` with `dir` "newer" for the previous page of newer events. */
+  newerCursor: string | null;
+  /** Events matching the filters across the whole time filter, not just this page. */
+  total: number;
+  filters: EventFilters;
   names: string[];
-  name: string | null;
+  propertyKeys: string[];
+  /** Time filters shorter than the plan's history window. */
+  ranges: EventRange[];
   historyDays: number;
 }
 
@@ -100,17 +122,53 @@ export interface EventsPage {
 export async function listEvents(
   deps: Pick<Dependencies, "analytics" | "subscriptions" | "clock">,
   ctx: OrgContext,
-  input: { name?: unknown; cursor?: unknown } = {},
+  input: Record<string, unknown> = {},
 ): Promise<EventsPage> {
   authorize(ctx, "analytics:read");
-  const { name, cursor } = eventsQuerySchema.parse(input);
+  const query = eventsQuerySchema.parse(input);
   const plan = await getOrganizationPlan(deps, ctx.organization.id);
   const historyDays = HISTORY_DAYS[plan];
-  const since = new Date(deps.clock().getTime() - historyDays * DAY_MS);
+  const now = deps.clock().getTime();
+  const historyStart = new Date(now - historyDays * DAY_MS);
+  const ranges = EVENT_RANGES.filter((range) => EVENT_RANGE_MS[range] < historyDays * DAY_MS);
+  // A range beyond the plan's history is ignored rather than rejected: the page shows all history instead.
+  const range = query.range && ranges.includes(query.range) ? query.range : null;
+  const since = range ? new Date(now - EVENT_RANGE_MS[range]) : historyStart;
+  const value = query.prop ? (query.value ?? null) : null;
 
-  const [page, names] = await Promise.all([
-    deps.analytics.recent(ctx.organization.id, { since, limit: EVENTS_PAGE_SIZE, cursor, name }),
-    deps.analytics.eventNames(ctx.organization.id, since),
+  const filter: EventFilter = {
+    name: query.name,
+    user: query.user,
+    search: query.q,
+    property: query.prop ? { key: query.prop, value: value ?? undefined } : undefined,
+  };
+  const organizationId = ctx.organization.id;
+  const [page, total, names, propertyKeys] = await Promise.all([
+    deps.analytics.recent(organizationId, {
+      since,
+      limit: EVENTS_PAGE_SIZE,
+      filter,
+      cursor: query.cursor,
+      direction: query.dir,
+    }),
+    deps.analytics.count(organizationId, { since, filter }),
+    deps.analytics.eventNames(organizationId, historyStart),
+    deps.analytics.propertyKeys(organizationId, historyStart),
   ]);
-  return { ...page, names, name: name ?? null, historyDays };
+  return {
+    ...page,
+    total,
+    filters: {
+      q: query.q ?? null,
+      name: query.name ?? null,
+      user: query.user ?? null,
+      prop: query.prop ?? null,
+      value,
+      range,
+    },
+    names,
+    propertyKeys,
+    ranges,
+    historyDays,
+  };
 }

@@ -1,10 +1,35 @@
 import type { AnalyticsRepository } from "@/application/ports";
-import type { DailyPoint, Window } from "@/domain/analytics";
+import type { DailyPoint, EventFilter, Window } from "@/domain/analytics";
 import type { StoredEvent, TrackedEvent } from "@/domain/entities";
 import { Prisma } from "@/generated/prisma/client";
 import type { Database } from "../db";
 
 const EVENTS_METRIC = "events";
+
+/** Makes user text match literally inside ILIKE patterns. */
+const escapeLike = (text: string) => text.replace(/[\\%_]/g, (char) => `\\${char}`);
+
+/** SQL conditions for the event explorer, always scoped to one organization and its history window. */
+function eventConditions(organizationId: string, since: Date, filter: EventFilter = {}): Prisma.Sql {
+  const conditions = [Prisma.sql`"organizationId" = ${organizationId}`, Prisma.sql`"createdAt" >= ${since}`];
+  if (filter.name) conditions.push(Prisma.sql`name = ${filter.name}`);
+  if (filter.user) conditions.push(Prisma.sql`"distinctId" = ${filter.user}`);
+  if (filter.property) {
+    const { key, value } = filter.property;
+    conditions.push(value === undefined ? Prisma.sql`properties ? ${key}` : Prisma.sql`properties ->> ${key} = ${value}`);
+  }
+  if (filter.search) {
+    const pattern = `%${escapeLike(filter.search)}%`;
+    conditions.push(Prisma.sql`(
+      name ILIKE ${pattern}
+      OR "distinctId" ILIKE ${pattern}
+      OR EXISTS (SELECT 1 FROM jsonb_each_text(properties) AS p WHERE p.key ILIKE ${pattern} OR p.value ILIKE ${pattern})
+    )`);
+  }
+  return Prisma.join(conditions, " AND ");
+}
+
+type EventRow = Omit<StoredEvent, "receivedAt"> & { createdAt: Date };
 
 export class PrismaAnalyticsRepository implements AnalyticsRepository {
   constructor(private readonly db: Database) {}
@@ -68,21 +93,57 @@ export class PrismaAnalyticsRepository implements AnalyticsRepository {
 
   async recent(
     organizationId: string,
-    { since, limit, cursor, name }: { since: Date; limit: number; cursor?: string; name?: string },
-  ): Promise<{ items: StoredEvent[]; nextCursor: string | null }> {
-    const rows = await this.db.event.findMany({
-      where: { organizationId, createdAt: { gte: since }, ...(name ? { name } : {}) },
-      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-      take: limit + 1,
-      ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
-      select: { id: true, name: true, distinctId: true, properties: true, occurredAt: true, createdAt: true },
-    });
-    const items = rows.slice(0, limit).map(({ createdAt, properties, ...row }) => ({
-      ...row,
-      properties: (properties as Record<string, unknown> | null) ?? null,
-      receivedAt: createdAt,
-    }));
-    return { items, nextCursor: rows.length > limit ? (items.at(-1)?.id ?? null) : null };
+    options: { since: Date; limit: number; filter?: EventFilter; cursor?: string; direction?: "older" | "newer" },
+  ): Promise<{ items: StoredEvent[]; olderCursor: string | null; newerCursor: string | null }> {
+    const { since, limit, filter, direction = "older" } = options;
+    // An unknown or foreign cursor is ignored, which starts again from the newest events.
+    const anchor = options.cursor
+      ? await this.db.event.findFirst({ where: { id: options.cursor, organizationId }, select: { id: true } })
+      : null;
+    const newer = anchor !== null && direction === "newer";
+    // Keyset on (createdAt, id): stable while new events keep arriving.
+    let keyset = Prisma.empty;
+    if (anchor) {
+      const position = Prisma.sql`(SELECT "createdAt", id FROM events WHERE id = ${anchor.id})`;
+      keyset = newer ? Prisma.sql`AND ("createdAt", id) > ${position}` : Prisma.sql`AND ("createdAt", id) < ${position}`;
+    }
+    const order = newer ? Prisma.sql`ORDER BY "createdAt" ASC, id ASC` : Prisma.sql`ORDER BY "createdAt" DESC, id DESC`;
+
+    const rows = await this.db.$queryRaw<EventRow[]>`
+      SELECT id, name, "distinctId", properties, "occurredAt", "createdAt"
+      FROM events
+      WHERE ${eventConditions(organizationId, since, filter)} ${keyset}
+      ${order}
+      LIMIT ${limit + 1}`;
+    const hasMore = rows.length > limit;
+    const page = rows.slice(0, limit);
+    if (newer) page.reverse();
+    const items = page.map(({ createdAt, properties, ...row }) => ({ ...row, properties: properties ?? null, receivedAt: createdAt }));
+
+    // Paging older from a cursor means newer events exist, and vice versa.
+    const hasOlder = newer ? items.length > 0 : hasMore;
+    const hasNewer = newer ? hasMore : anchor !== null;
+    return {
+      items,
+      olderCursor: hasOlder ? (items.at(-1)?.id ?? null) : null,
+      newerCursor: hasNewer ? (items[0]?.id ?? null) : null,
+    };
+  }
+
+  async count(organizationId: string, { since, filter }: { since: Date; filter?: EventFilter }): Promise<number> {
+    const [row] = await this.db.$queryRaw<Array<{ count: number }>>`
+      SELECT count(*)::int AS count FROM events WHERE ${eventConditions(organizationId, since, filter)}`;
+    return row?.count ?? 0;
+  }
+
+  async propertyKeys(organizationId: string, since: Date): Promise<string[]> {
+    const rows = await this.db.$queryRaw<Array<{ key: string }>>`
+      SELECT DISTINCT jsonb_object_keys(properties) AS key
+      FROM events
+      WHERE "organizationId" = ${organizationId} AND "createdAt" >= ${since} AND jsonb_typeof(properties) = 'object'
+      ORDER BY key
+      LIMIT 100`;
+    return rows.map((row) => row.key);
   }
 
   async eventNames(organizationId: string, since: Date): Promise<string[]> {

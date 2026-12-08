@@ -4,6 +4,7 @@
  */
 import { beforeEach, describe, expect, it } from "vitest";
 import { inviteMember } from "@/application/use-cases/invitations";
+import type { EventFilter } from "@/domain/analytics";
 import { createUser, createOrg, container, db, describeDb, resetDatabase } from "./helpers";
 
 const DAY = 86_400_000;
@@ -159,7 +160,7 @@ describe.runIf(describeDb)("Postgres repositories", () => {
   });
 
   describe("event explorer queries", () => {
-    it("pages newest-received first, filters by name, and stays inside the tenant and window", async () => {
+    it("pages newest-received first in both directions, and stays inside the tenant and window", async () => {
       const { organization } = await createOrg(await createUser(), "acme");
       const other = await createOrg(await createUser(), "other");
       const base = Date.UTC(2026, 10, 20, 12);
@@ -172,15 +173,63 @@ describe.runIf(describeDb)("Postgres repositories", () => {
       });
       const since = new Date(base - DAY);
 
-      const first = await container.analytics.recent(organization.id, { since, limit: 3 });
-      expect(first.items.map((e) => e.receivedAt.getTime() - base)).toEqual([4000, 3000, 2000]);
-      const second = await container.analytics.recent(organization.id, { since, limit: 3, cursor: first.nextCursor! });
-      expect(second.items.map((e) => e.receivedAt.getTime() - base)).toEqual([1000, 0]);
-      expect(second.nextCursor).toBeNull();
+      const offsets = (page: { items: Array<{ receivedAt: Date }> }) => page.items.map((e) => e.receivedAt.getTime() - base);
 
-      const signups = await container.analytics.recent(organization.id, { since, limit: 10, name: "signup" });
+      const first = await container.analytics.recent(organization.id, { since, limit: 3 });
+      expect(offsets(first)).toEqual([4000, 3000, 2000]);
+      expect(first.newerCursor).toBeNull();
+      const second = await container.analytics.recent(organization.id, { since, limit: 3, cursor: first.olderCursor! });
+      expect(offsets(second)).toEqual([1000, 0]);
+      expect(second.olderCursor).toBeNull();
+
+      const back = await container.analytics.recent(organization.id, { since, limit: 3, cursor: second.newerCursor!, direction: "newer" });
+      expect(offsets(back)).toEqual([4000, 3000, 2000]);
+      expect(back.newerCursor).toBeNull();
+      expect(back.olderCursor).toBe(first.olderCursor);
+
+      // Another tenant's event ID is not a valid cursor: paging starts from the newest again.
+      const [secret] = await db.event.findMany({ where: { organizationId: other.organization.id } });
+      expect(offsets(await container.analytics.recent(organization.id, { since, limit: 3, cursor: secret!.id }))).toEqual([4000, 3000, 2000]);
+
+      const signups = await container.analytics.recent(organization.id, { since, limit: 10, filter: { name: "signup" } });
       expect(signups.items).toHaveLength(2);
+      expect(await container.analytics.count(organization.id, { since })).toBe(5);
       expect(await container.analytics.eventNames(organization.id, since)).toEqual(["page_view", "signup"]);
+    });
+
+    it("filters by user, property, and text, treating search text literally", async () => {
+      const { organization } = await createOrg(await createUser(), "acme");
+      const other = await createOrg(await createUser(), "other");
+      const base = Date.UTC(2026, 10, 20, 12);
+      const at = (i: number) => ({ createdAt: new Date(base + i * 1000), occurredAt: new Date(base) });
+      await db.event.createMany({
+        data: [
+          { organizationId: organization.id, name: "page_view", distinctId: "alice", properties: { path: "/pricing", plan: "pro" }, ...at(0) },
+          { organizationId: organization.id, name: "page_view", distinctId: "bob", properties: { path: "/docs", visits: 3 }, ...at(1) },
+          { organizationId: organization.id, name: "signup", distinctId: "alice", properties: { plan: "free", note: "100%_off" }, ...at(2) },
+          { organizationId: organization.id, name: "signup", ...at(3) },
+          { organizationId: other.organization.id, name: "page_view", distinctId: "alice", properties: { plan: "pro" }, ...at(4) },
+        ],
+      });
+      const since = new Date(base - DAY);
+      const find = async (filter: EventFilter) =>
+        (await container.analytics.recent(organization.id, { since, limit: 10, filter })).items.map((e) => `${e.name}:${e.distinctId}`);
+
+      expect(await find({ user: "alice" })).toEqual(["signup:alice", "page_view:alice"]);
+      expect(await find({ property: { key: "plan" } })).toEqual(["signup:alice", "page_view:alice"]);
+      expect(await find({ property: { key: "plan", value: "pro" } })).toEqual(["page_view:alice"]);
+      expect(await find({ property: { key: "visits", value: "3" } })).toEqual(["page_view:bob"]);
+      expect(await find({ search: "PRICING" })).toEqual(["page_view:alice"]);
+      expect(await find({ search: "Bob" })).toEqual(["page_view:bob"]);
+      expect(await find({ search: "note" })).toEqual(["signup:alice"]);
+      // % and _ are matched as themselves, not as wildcards.
+      expect(await find({ search: "%" })).toEqual(["signup:alice"]);
+      expect(await find({ search: "_" })).toEqual(["signup:alice", "page_view:bob", "page_view:alice"]);
+      expect(await find({ search: "'; DROP TABLE events; --" })).toEqual([]);
+      expect(await find({ name: "signup", user: "alice", property: { key: "note" }, search: "off" })).toEqual(["signup:alice"]);
+
+      expect(await container.analytics.count(organization.id, { since, filter: { property: { key: "plan" } } })).toBe(2);
+      expect(await container.analytics.propertyKeys(organization.id, since)).toEqual(["note", "path", "plan", "visits"]);
     });
   });
 

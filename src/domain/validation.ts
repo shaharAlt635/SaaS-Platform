@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { ValidationError } from "./errors";
-import { ANALYTICS_RANGES } from "./analytics";
+import { ANALYTICS_RANGES, EVENT_RANGES } from "./analytics";
 import { BILLING_INTERVALS } from "./plans";
 import { ROLES } from "./rbac";
 import { isReservedSlug, SLUG_PATTERN } from "./slug";
@@ -57,8 +57,15 @@ export const analyticsRangeSchema = z.enum(ANALYTICS_RANGES).catch("30d");
 
 /** Query parameters for the event explorer; invalid values fall back to "no filter". */
 export const eventsQuerySchema = z.object({
+  q: z.string().trim().min(1).max(100).optional().catch(undefined),
   name: z.string().trim().min(1).max(64).optional().catch(undefined),
+  user: z.string().trim().min(1).max(128).optional().catch(undefined),
+  prop: z.string().trim().min(1).max(64).optional().catch(undefined),
+  value: z.string().trim().min(1).max(1024).optional().catch(undefined),
+  range: z.enum(EVENT_RANGES).optional().catch(undefined),
   cursor: z.string().min(1).max(64).optional().catch(undefined),
+  /** Which way to page from `cursor`: older (the default) or newer events. */
+  dir: z.enum(["older", "newer"]).optional().catch(undefined),
 });
 
 const propertyValue = z.union([z.string().max(1024), z.number(), z.boolean(), z.null()]);
