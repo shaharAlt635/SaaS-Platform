@@ -60,7 +60,6 @@ export interface AuditLogEntry {
 
 export interface TrackedEvent {
   name: string;
-  distinctId: string | null;
   properties: Record<string, unknown> | null;
   occurredAt: Date;
 }

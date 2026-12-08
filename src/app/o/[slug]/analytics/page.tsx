@@ -1,4 +1,4 @@
-import { Activity, ChartColumn, KeyRound, Lock, Users, Zap } from "lucide-react";
+import { Activity, CalendarDays, ChartColumn, KeyRound, Lock, Shapes } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { can } from "@/application/context";
@@ -33,7 +33,7 @@ export default async function AnalyticsPage({
     <>
       <PageHeader
         title="Analytics"
-        description="Event volume and audience across your product."
+        description="Event volume and the most common events across your product."
         actions={
           <>
           <RefreshButton />
@@ -71,14 +71,14 @@ export default async function AnalyticsPage({
 
       <div className="grid gap-4 sm:grid-cols-3">
         <StatCard label="Events" value={formatNumber(report.totals.events)} delta={report.change.events} hint={`vs previous ${days === 365 ? "12 months" : `${days} days`}`} icon={Activity} />
-        <StatCard label="Unique users" value={formatNumber(report.totals.users)} delta={report.change.users} hint={`vs previous ${days === 365 ? "12 months" : `${days} days`}`} icon={Users} />
         <StatCard
-          label="Events per user"
-          value={report.totals.eventsPerUser.toFixed(1)}
-          delta={report.change.eventsPerUser}
-          hint="engagement"
-          icon={Zap}
+          label="Events per day"
+          value={formatNumber(Math.round(report.totals.perDay))}
+          delta={report.change.perDay}
+          hint="daily average"
+          icon={CalendarDays}
         />
+        <StatCard label="Event names" value={formatNumber(report.totals.names)} delta={report.change.names} hint="different events sent" icon={Shapes} />
       </div>
 
       {report.totals.events === 0 ? (
