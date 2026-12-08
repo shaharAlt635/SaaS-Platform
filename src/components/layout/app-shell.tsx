@@ -8,6 +8,7 @@ import {
   KeyRound,
   LogOut,
   Menu,
+  Network,
   Plus,
   Rows3,
   Settings,
@@ -58,6 +59,7 @@ const NAV: Array<{ label: string; items: NavItem[] }> = [
     items: [
       { href: "/analytics", label: "Analytics", icon: ChartColumn, permission: "analytics:read" },
       { href: "/events", label: "Events", icon: Rows3, permission: "analytics:read" },
+      { href: "/requests", label: "API requests", icon: Network, permission: "api_keys:read" },
     ],
   },
   {

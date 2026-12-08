@@ -1,8 +1,9 @@
-import { ArrowDownRight, ArrowUpRight, LockKeyhole, Minus } from "lucide-react";
+import { ArrowDownRight, ArrowUpRight, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, LockKeyhole, Minus } from "lucide-react";
 import Link from "next/link";
 import type * as React from "react";
+import { Button } from "@/components/ui/button";
 import { site } from "@/config/site";
-import { cn, formatDate, formatRelative } from "@/lib/utils";
+import { cn, formatDate, formatNumber, formatRelative } from "@/lib/utils";
 
 export function Logo({ className, href = "/" }: { className?: string; href?: string }) {
   return (
@@ -129,5 +130,46 @@ export function AccessDenied({ title }: { title: string }) {
         <EmptyState icon={LockKeyhole} title="You don't have access to this page" description="Ask an owner or admin of this organization if you need access." />
       </div>
     </>
+  );
+}
+
+/** First / Previous / Page X of Y / Next / Last. Renders nothing for a single page. */
+export function Pager({ page, pageCount, href }: { page: number; pageCount: number; href: (page: number) => string }) {
+  if (pageCount <= 1) return null;
+  return (
+    <nav aria-label="Pages" className="mt-4 flex flex-wrap items-center gap-2">
+      <PageLink href={page > 1 ? href(1) : null} label="First page">
+        <ChevronsLeft />
+      </PageLink>
+      <PageLink href={page > 1 ? href(page - 1) : null} label="Previous page">
+        <ChevronLeft /> <span className="max-sm:sr-only">Previous</span>
+      </PageLink>
+      <span className="px-2 text-sm text-muted-foreground tabular-nums">
+        Page <span className="font-medium text-foreground">{formatNumber(page)}</span> of {formatNumber(pageCount)}
+      </span>
+      <PageLink href={page < pageCount ? href(page + 1) : null} label="Next page">
+        <span className="max-sm:sr-only">Next</span> <ChevronRight />
+      </PageLink>
+      <PageLink href={page < pageCount ? href(pageCount) : null} label="Last page">
+        <ChevronsRight />
+      </PageLink>
+    </nav>
+  );
+}
+
+function PageLink({ href, label, children }: { href: string | null; label: string; children: React.ReactNode }) {
+  if (!href) {
+    return (
+      <Button variant="outline" size="sm" disabled aria-label={label}>
+        {children}
+      </Button>
+    );
+  }
+  return (
+    <Button asChild variant="outline" size="sm">
+      <Link href={href} aria-label={label}>
+        {children}
+      </Link>
+    </Button>
   );
 }

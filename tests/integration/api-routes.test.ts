@@ -35,7 +35,7 @@ describe.runIf(describeDb)("HTTP API", () => {
 
   describe("POST /api/v1/events", () => {
     it("accepts a single event and a batch, scoped to the key's organization", async () => {
-      expect((await post({ name: "signup", distinctId: "u1", properties: { plan: "pro" } }, secret)).status).toBe(202);
+      expect((await post({ name: "signup", properties: { plan: "pro" } }, secret)).status).toBe(202);
       const batch = await post({ events: [{ name: "a" }, { name: "b" }] }, secret);
       expect(batch.status).toBe(202);
       expect(await batch.json()).toEqual({ accepted: 2 });
@@ -62,13 +62,47 @@ describe.runIf(describeDb)("HTTP API", () => {
       expect(invalidJson.status).toBe(400);
       expect((await invalidJson.json()).error.code).toBe("invalid_json");
 
-      const badName = await post({ name: "<script>" }, secret);
+      const badName = await post({ name: "badname" }, secret);
       expect(badName.status).toBe(400);
-      expect((await badName.json()).error.message).toMatch(/Event names may contain/);
+      expect((await badName.json()).error.message).toMatch(/Event names can't contain control characters/);
 
       const tooMany = await post({ events: Array.from({ length: 101 }, () => ({ name: "x" })) }, secret);
       expect((await tooMany.json()).error.message).toMatch(/at most 100/);
       expect(await db.event.count()).toBe(0);
+    });
+
+    it("stores any custom event, and with custom types off rejects events that don't match their type", async () => {
+      const custom = await post({ name: "Checkout Completed", order: { id: 7, items: [{ sku: "A" }] }, coupon: null }, secret);
+      expect(custom.status).toBe(202);
+      expect((await db.event.findFirstOrThrow({ where: { organizationId } })).properties).toEqual({ order: { id: 7, items: [{ sku: "A" }] }, coupon: null });
+
+      await container.eventSchema.createType(organizationId, { name: "signup", description: null, properties: [{ key: "plan", type: "string" }] });
+      await container.eventSchema.setCustomEvents(organizationId, false);
+      expect((await post({ name: "signup", properties: { plan: "pro" } }, secret)).status).toBe(202);
+
+      const unknown = await post({ name: "Checkout Completed" }, secret);
+      expect(unknown.status).toBe(400);
+      expect((await unknown.json()).error.message).toMatch(/"Checkout Completed" is not a defined event type/);
+      const wrongType = await post({ name: "signup", properties: { plan: 3 } }, secret);
+      expect((await wrongType.json()).error.message).toMatch(/Property "plan" of "signup" must be text/);
+      expect(await db.event.count({ where: { organizationId } })).toBe(2);
+    });
+
+    it("logs every request made with a valid key, with its outcome", async () => {
+      await post({ name: "x" }); // no key: not logged, there's no organization to log it to
+      await post({ events: [{ name: "a" }, { name: "b" }] }, secret);
+      await post("{oops", secret);
+      await post({ name: "badname" }, secret);
+
+      const rows = await db.apiRequest.findMany({ where: { organizationId }, orderBy: { createdAt: "asc" } });
+      expect(rows.map((r) => [r.status, r.outcome, r.events, r.accepted])).toEqual([
+        [202, "accepted", 2, 2],
+        [400, "invalid_json", 0, 0],
+        [400, "invalid_request", 1, 0],
+      ]);
+      expect(rows[0]!.apiKeyId).not.toBeNull();
+      expect(rows[1]!.body).toBe("{oops");
+      expect(rows[2]!.message).toMatch(/control characters/);
     });
 
     it("returns 429 once the plan's monthly quota is used up, without storing the batch", async () => {

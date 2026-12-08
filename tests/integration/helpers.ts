@@ -6,7 +6,7 @@ import { db } from "@/infrastructure/db";
 export const describeDb = Boolean(process.env.TEST_DATABASE_URL);
 
 const TABLES = [
-  "audit_logs", "usage_counters", "events", "api_keys", "billing_events", "subscriptions",
+  "audit_logs", "usage_counters", "events", "event_types", "api_requests", "api_keys", "billing_events", "subscriptions",
   "invitations", "memberships", "organizations", "verifications", "accounts", "sessions", "users",
 ];
 
